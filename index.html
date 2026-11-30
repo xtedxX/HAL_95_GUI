@@ -14,7 +14,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;700;900&family=Outfit:wght@400;500;600;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=120">
+    <link rel="stylesheet" href="style.css?v=121">
 </head>
 
 <body class="dark-theme hal-theme">
@@ -229,6 +229,16 @@
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2">
                                 <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
+                            </svg>
+                        </button>
+
+                        <button id="btnCollapseTerminal" class="btn-subtle" title="Réduire / Restaurer le terminal (plein écran carte)">
+                            <svg id="iconCollapseTerminal" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <polyline points="4 14 10 14 10 20" />
+                                <polyline points="20 10 14 10 14 4" />
+                                <line x1="14" y1="10" x2="21" y2="3" />
+                                <line x1="3" y1="21" x2="10" y2="14" />
                             </svg>
                         </button>
                     </div>
@@ -512,6 +522,28 @@
                                 <button type="button" class="a-tool-btn" id="btnArenaCenter" title="Recentrer sur le robot / terrain">⌖</button>
                                 <button type="button" class="a-tool-btn" id="btnArenaClearTrail" title="Effacer l'historique du tracé">🧹</button>
                                 <button type="button" class="a-tool-btn active" id="btnArenaToggleSensors" title="Afficher/Masquer faisceaux ToF et zones de sécurité">⚡</button>
+                                <button type="button" class="a-tool-btn" id="btnArenaFullscreen" title="Plein écran carte (Échap pour quitter)">⛶</button>
+                            </div>
+
+                            <!-- Barre de contrôle rapide dédiée au mode Plein Écran -->
+                            <div class="arena-fullscreen-bar" id="arenaFullscreenBar">
+                                <div class="fs-targets-group">
+                                    <span class="fs-ctrl-label">CIBLE :</span>
+                                    <button type="button" class="btn-target-pill pill-red active" data-target="RED" title="Ramasser canette Rouge">🔴 ROUGE</button>
+                                    <button type="button" class="btn-target-pill pill-green" data-target="GREEN" title="Ramasser canette Verte">🟢 VERT</button>
+                                    <button type="button" class="btn-target-pill pill-blue" data-target="BLUE" title="Ramasser canette Bleue">🔵 BLEU</button>
+                                    <button type="button" class="btn-target-pill pill-all" data-target="ALL" title="Ramasser toutes les couleurs">🌈 TOUTES</button>
+                                    <button type="button" class="btn-target-pill pill-none" data-target="NONE" title="Aucune cible">⚪ AUCUNE</button>
+                                </div>
+                                <div class="fs-divider"></div>
+                                <div class="fs-mission-actions">
+                                    <button type="button" class="btn btn-sm btn-auton-start" id="btnFsStartAuton" title="Démarrer la mission autonome (MODE,AUTO)">
+                                        <span>▶ DÉPART AUTO</span>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-auton-stop" id="btnFsStopAuton" title="Arrêt d'urgence moteurs (MOTOR,STOP)">
+                                        <span>⏹ ARRÊT</span>
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- Modal / Bilan de fin de mission (MISSION_STATS) -->
@@ -893,6 +925,16 @@
                 </div>
             </section>
         </main>
+
+        <!-- Bouton flottant pour restaurer le terminal quand il est réduit -->
+        <button id="btnRestoreTerminal" class="terminal-restore-fab" title="Restaurer le terminal de télémétrie">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="15 3 21 3 21 9" />
+                <polyline points="9 21 3 21 3 15" />
+                <line x1="21" y1="3" x2="14" y2="10" />
+                <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+        </button>
     </div>
 
     <!-- MODAL DE SÉLECTION DU MODE OPÉRATOIRE (HAL 95 DIALOGUE DE CONNEXION) -->
@@ -965,7 +1007,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=139"></script>
+    <script src="app.js?v=141"></script>
 </body>
 
 </html>

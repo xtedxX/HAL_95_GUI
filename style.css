@@ -352,6 +352,45 @@ body {
     display: none;
 }
 
+/* ── Terminal réduit : la carte/vision occupe toute la largeur ── */
+.main-layout.terminal-collapsed {
+    grid-template-columns: 0px 1fr;
+}
+
+.main-layout.terminal-collapsed .terminal-panel {
+    display: none;
+}
+
+/* Bouton restaurer flottant quand le terminal est réduit */
+.terminal-restore-fab {
+    position: fixed;
+    bottom: 18px;
+    left: 18px;
+    z-index: 999;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--hal-red);
+    background: rgba(10, 12, 16, 0.92);
+    color: var(--hal-red);
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 14px rgba(255, 30, 39, 0.35);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.terminal-restore-fab:hover {
+    transform: scale(1.12);
+    box-shadow: 0 0 22px rgba(255, 30, 39, 0.55);
+}
+
+.main-layout.terminal-collapsed ~ .terminal-restore-fab,
+body .terminal-restore-fab.visible {
+    display: flex;
+}
+
 .glass-card {
     background: var(--bg-card);
     backdrop-filter: blur(16px);
@@ -3415,4 +3454,175 @@ body.mobile-view-active .mobile-controls-panel {
     background: var(--hal-red);
     color: #fff;
     box-shadow: 0 0 12px rgba(255, 30, 39, 0.6);
+}
+
+/* ==========================================================================
+   FULLSCREEN (F11 / Fullscreen API)
+   ========================================================================== */
+:fullscreen {
+    background: var(--bg-dark, #05070B) !important;
+}
+
+::backdrop {
+    background: #05070B !important;
+}
+
+::-webkit-backdrop {
+    background: #05070B !important;
+}
+
+/* F11 plein écran navigateur : le body/html occupe tout */
+html:fullscreen,
+html:fullscreen body,
+body:fullscreen {
+    width: 100vw !important;
+    height: 100vh !important;
+    background: var(--bg-dark, #05070B) !important;
+    overflow: auto;
+}
+
+:fullscreen .app-container,
+html:fullscreen .app-container {
+    height: 100vh !important;
+    height: 100dvh !important;
+    width: 100vw !important;
+}
+
+/* Fullscreen spécifique à la zone Arène (bouton ⛶) */
+.arena-canvas-container:fullscreen,
+.arena-canvas-container:-webkit-full-screen,
+.arena-canvas-container.is-fullscreen {
+    background: #05080c !important;
+    padding: 0;
+    width: 100vw !important;
+    height: 100vh !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.arena-canvas-container:fullscreen #arena2dCanvas,
+.arena-canvas-container:-webkit-full-screen #arena2dCanvas,
+.arena-canvas-container.is-fullscreen #arena2dCanvas {
+    width: 100vw !important;
+    height: 100vh !important;
+}
+
+.arena-canvas-container:fullscreen .arena-overlay-tools,
+.arena-canvas-container:-webkit-full-screen .arena-overlay-tools,
+.arena-canvas-container.is-fullscreen .arena-overlay-tools {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 10000;
+}
+
+.arena-canvas-container:fullscreen .arena-coords-badge,
+.arena-canvas-container:-webkit-full-screen .arena-coords-badge,
+.arena-canvas-container.is-fullscreen .arena-coords-badge {
+    position: fixed;
+    bottom: 14px;
+    left: 14px;
+    z-index: 10000;
+}
+
+/* Barre de commandes plein écran flottante */
+.arena-fullscreen-bar {
+    display: none;
+}
+
+.arena-canvas-container:fullscreen .arena-fullscreen-bar,
+.arena-canvas-container:-webkit-full-screen .arena-fullscreen-bar,
+.arena-canvas-container.is-fullscreen .arena-fullscreen-bar {
+    display: flex;
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10000;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 18px;
+    background: rgba(10, 14, 22, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border-glass, rgba(255, 255, 255, 0.15));
+    border-radius: 28px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 20px rgba(0, 229, 255, 0.08);
+    animation: fadeInSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.arena-fullscreen-bar .fs-targets-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.arena-fullscreen-bar .fs-ctrl-label {
+    font-family: var(--font-hal, 'Orbitron', sans-serif);
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--text-muted, #71717A);
+    letter-spacing: 0.05em;
+    margin-right: 2px;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.arena-fullscreen-bar .fs-divider {
+    width: 1px;
+    height: 24px;
+    background: rgba(255, 255, 255, 0.15);
+    margin: 0 4px;
+}
+
+.arena-fullscreen-bar .fs-mission-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.arena-fullscreen-bar .btn-target-pill {
+    padding: 6px 13px;
+    font-size: 0.74rem;
+    border-radius: 14px;
+}
+
+.arena-fullscreen-bar .btn-auton-start,
+.arena-fullscreen-bar .btn-auton-stop {
+    padding: 6px 14px;
+    font-size: 0.76rem;
+    border-radius: 6px;
+}
+
+@keyframes fadeInSlideUp {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 15px);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
+
+@media (max-width: 768px) {
+    .arena-canvas-container:fullscreen .arena-fullscreen-bar,
+    .arena-canvas-container:-webkit-full-screen .arena-fullscreen-bar,
+    .arena-canvas-container.is-fullscreen .arena-fullscreen-bar {
+        bottom: 8px;
+        padding: 6px 12px;
+        gap: 8px;
+        max-width: 95vw;
+        overflow-x: auto;
+    }
+    .arena-fullscreen-bar .btn-target-pill {
+        padding: 4px 8px;
+        font-size: 0.65rem;
+    }
+    .arena-fullscreen-bar .btn-auton-start,
+    .arena-fullscreen-bar .btn-auton-stop {
+        padding: 4px 10px;
+        font-size: 0.68rem;
+    }
 }

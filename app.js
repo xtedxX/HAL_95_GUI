@@ -34,6 +34,8 @@ const elements = {
     btnConnectBle: document.getElementById('btnConnectBle'),
     btnConnectSerial: document.getElementById('btnConnectSerial'),
     btnToggleVision: document.getElementById('btnToggleVision'),
+    btnCollapseTerminal: document.getElementById('btnCollapseTerminal'),
+    btnRestoreTerminal: document.getElementById('btnRestoreTerminal'),
     halLogoBadge: document.getElementById('halLogoBadge'),
     mainLayout: document.getElementById('mainLayout'),
     terminalOutput: document.getElementById('terminalOutput'),
@@ -112,6 +114,11 @@ const elements = {
     btnArenaCenter: document.getElementById('btnArenaCenter'),
     btnArenaClearTrail: document.getElementById('btnArenaClearTrail'),
     btnArenaToggleSensors: document.getElementById('btnArenaToggleSensors'),
+    btnArenaFullscreen: document.getElementById('btnArenaFullscreen'),
+    arenaCanvasContainer: document.getElementById('arenaCanvasContainer'),
+    arenaFullscreenBar: document.getElementById('arenaFullscreenBar'),
+    btnFsStartAuton: document.getElementById('btnFsStartAuton'),
+    btnFsStopAuton: document.getElementById('btnFsStopAuton'),
     missionStatsOverlay: document.getElementById('missionStatsOverlay'),
     btnCloseMissionStats: document.getElementById('btnCloseMissionStats'),
     statCansCount: document.getElementById('statCansCount'),
@@ -1403,8 +1410,9 @@ async function setOperatingMode(mode) {
         await sendCommand('MODE,AUTO');
         await sendCommand('STREAM,ON');
 
-        // Bascule automatique sur le Plan 2D tactique d'Arène
+        // Bascule automatique sur le Plan 2D tactique d'Arène et réinitialisation pour la nouvelle mission
         switchMainView('arena');
+        clearArenaMissionData(true);
 
         // Désactiver l'auto-tracking PC pour laisser le microcontrôleur libre de ses mouvements
         if (state.autoTracking) {
@@ -2066,6 +2074,61 @@ elements.btnDownloadLog.addEventListener('click', () => {
 elements.btnToggleVision.addEventListener('click', () => {
     elements.mainLayout.classList.toggle('vision-collapsed');
 });
+
+// Toggle du panneau Terminal (réduire pour plein écran carte)
+function setTerminalCollapsed(collapsed) {
+    elements.mainLayout.classList.toggle('terminal-collapsed', collapsed);
+    elements.btnRestoreTerminal.classList.toggle('visible', collapsed);
+    // Redimensionner le canvas arène après la transition CSS
+    setTimeout(() => {
+        if (typeof resizeArenaCanvas === 'function') resizeArenaCanvas();
+        if (typeof drawArena === 'function') drawArena();
+    }, 50);
+    setTimeout(() => {
+        if (typeof resizeArenaCanvas === 'function') resizeArenaCanvas();
+        if (typeof drawArena === 'function') drawArena();
+    }, 450);
+}
+
+elements.btnCollapseTerminal.addEventListener('click', () => {
+    const willCollapse = !elements.mainLayout.classList.contains('terminal-collapsed');
+    setTerminalCollapsed(willCollapse);
+});
+
+elements.btnRestoreTerminal.addEventListener('click', () => {
+    setTerminalCollapsed(false);
+});
+
+// Plein écran dédié pour la carte Arène (Fullscreen API)
+if (elements.btnArenaFullscreen && elements.arenaCanvasContainer) {
+    elements.btnArenaFullscreen.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+            elements.arenaCanvasContainer.requestFullscreen().then(() => {
+                setTimeout(() => {
+                    if (typeof resizeArenaCanvas === 'function') resizeArenaCanvas();
+                    if (typeof drawArena === 'function') drawArena();
+                }, 100);
+            }).catch(() => {});
+        } else {
+            document.exitFullscreen().catch(() => {});
+        }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+        const isFs = !!document.fullscreenElement;
+        if (elements.arenaCanvasContainer) {
+            elements.arenaCanvasContainer.classList.toggle('is-fullscreen', isFs);
+        }
+        if (elements.btnArenaFullscreen) {
+            elements.btnArenaFullscreen.textContent = isFs ? '✕' : '⛶';
+            elements.btnArenaFullscreen.title = isFs ? 'Quitter plein écran (Échap)' : 'Plein écran carte (Échap pour quitter)';
+        }
+        setTimeout(() => {
+            if (typeof resizeArenaCanvas === 'function') resizeArenaCanvas();
+            if (typeof drawArena === 'function') drawArena();
+        }, 100);
+    });
+}
 
 // ==========================================================================
 // 6. MOTEUR DE VISION CHROMATIQUE & GÉOMÉTRIQUE AVANCÉ (CANETTES 33 cL)
@@ -3446,9 +3509,9 @@ const arenaState = {
     // Pose actuelle robot (2 Hz en veille, 10 Hz en mission/stream)
     pose: { x: 72, y: 1000, theta: 0 },
     odometryDistMm: 0,
-    trail: [],               // [{x, y, theta, t}]
+    trail: [],               // [{x, y, theta, t, jump}] - Trajectoire mémorisée continue
     trailClearedAt: null,
-    maxTrailPoints: 600,
+    maxTrailPoints: 50000,   // Conserver l'intégralité du trajet jusqu'à relance de mission
 
     // Cibles et obstacles répertoriés
     tofPoints: [],           // [{x, y}] - nuage de points bruts du ToF central
@@ -3529,13 +3592,14 @@ function updateRobotPose(x, y, theta) {
 
     const lastPt = arenaState.trail[arenaState.trail.length - 1];
     const stepDist = lastPt ? Math.hypot(lastPt.x - x, lastPt.y - y) : 0;
-    if (lastPt && stepDist > 0 && stepDist < 300) {
+    if (lastPt && stepDist > 0 && stepDist < 500) {
         updateOdometry(Math.round((arenaState.odometryDistMm || 0) + stepDist));
     }
-    if (!lastPt || stepDist > 300) {
-        arenaState.trail = [{ x, y, theta, t: now }];
-    } else if (Math.hypot(lastPt.x - x, lastPt.y - y) > 12 || Math.abs(lastPt.theta - theta) > 4) {
-        arenaState.trail.push({ x, y, theta, t: now });
+    if (!lastPt) {
+        arenaState.trail = [{ x, y, theta, t: now, jump: false }];
+    } else if (stepDist > 8 || Math.abs(lastPt.theta - theta) > 2.5) {
+        // Conserver l'historique complet sans écraser ni tronquer le tracé
+        arenaState.trail.push({ x, y, theta, t: now, jump: stepDist > 600 });
         if (arenaState.trail.length > arenaState.maxTrailPoints) {
             arenaState.trail.shift();
         }
@@ -3744,6 +3808,8 @@ function applyTargetMaskUI(targetName, mask) {
     const pills = document.querySelectorAll('.btn-target-pill');
     if (!pills.length) return;
     pills.forEach(b => b.classList.remove('active'));
+    const activate = (sel) => document.querySelectorAll(sel).forEach(b => b.classList.add('active'));
+
     if (targetName) {
         const nameToMask = { RED: 1, GREEN: 2, BLUE: 4, ALL: 7, NONE: 0 };
         if (targetName in nameToMask) {
@@ -3751,26 +3817,25 @@ function applyTargetMaskUI(targetName, mask) {
         }
         arenaState.selectedTargetColor = targetName;
         if (targetName === 'ALL' && !arenaState.targetAllExplicit) {
-            document.querySelector('.btn-target-pill[data-target="RED"]')?.classList.add('active');
-            document.querySelector('.btn-target-pill[data-target="GREEN"]')?.classList.add('active');
-            document.querySelector('.btn-target-pill[data-target="BLUE"]')?.classList.add('active');
+            activate('.btn-target-pill[data-target="RED"]');
+            activate('.btn-target-pill[data-target="GREEN"]');
+            activate('.btn-target-pill[data-target="BLUE"]');
         } else {
-            const btn = document.querySelector(`.btn-target-pill[data-target="${targetName}"]`);
-            if (btn) btn.classList.add('active');
+            activate(`.btn-target-pill[data-target="${targetName}"]`);
         }
     } else if (typeof mask === 'number') {
         const m = mask & 7;
         arenaState.targetMask = m;
         if (m === 0) {
-            document.querySelector('.btn-target-pill[data-target="NONE"]')?.classList.add('active');
+            activate('.btn-target-pill[data-target="NONE"]');
             arenaState.selectedTargetColor = 'NONE';
         } else if (m === 7 && arenaState.targetAllExplicit) {
-            document.querySelector('.btn-target-pill[data-target="ALL"]')?.classList.add('active');
+            activate('.btn-target-pill[data-target="ALL"]');
             arenaState.selectedTargetColor = 'ALL';
         } else {
-            if (m & 1) document.querySelector('.btn-target-pill[data-target="RED"]')?.classList.add('active');
-            if (m & 2) document.querySelector('.btn-target-pill[data-target="GREEN"]')?.classList.add('active');
-            if (m & 4) document.querySelector('.btn-target-pill[data-target="BLUE"]')?.classList.add('active');
+            if (m & 1) activate('.btn-target-pill[data-target="RED"]');
+            if (m & 2) activate('.btn-target-pill[data-target="GREEN"]');
+            if (m & 4) activate('.btn-target-pill[data-target="BLUE"]');
             arenaState.selectedTargetColor = (m === 7) ? 'ALL' : `MASK:${m}`;
         }
     }
@@ -4058,7 +4123,12 @@ function drawArena() {
         ctx.beginPath();
         ctx.moveTo(toPxX(arenaState.trail[0].x), toPxY(arenaState.trail[0].y));
         for (let i = 1; i < arenaState.trail.length; i++) {
-            ctx.lineTo(toPxX(arenaState.trail[i].x), toPxY(arenaState.trail[i].y));
+            const pt = arenaState.trail[i];
+            if (pt.jump) {
+                ctx.moveTo(toPxX(pt.x), toPxY(pt.y));
+            } else {
+                ctx.lineTo(toPxX(pt.x), toPxY(pt.y));
+            }
         }
         ctx.strokeStyle = 'rgba(0, 240, 255, 0.7)';
         ctx.lineWidth = 2;
@@ -4198,21 +4268,29 @@ if (elements.btnArenaCenter) {
         drawArena();
     });
 }
+function clearArenaMissionData(isNewMission = false) {
+    arenaState.trail = [];
+    arenaState.trailClearedAt = { x: arenaState.pose.x, y: arenaState.pose.y };
+    arenaState.tofPoints = [];
+    arenaState.obstacles = [];
+    arenaState.traps = [];
+    arenaState.grippedTargets = [];
+    arenaState.deliveredSlots = [false, false, false, false, false, false];
+    arenaState.deliveredCount = 0;
+    if (elements.arenaDeliveredVal) elements.arenaDeliveredVal.textContent = '0 / 6';
+    if (elements.arenaTrapsVal) elements.arenaTrapsVal.textContent = '0';
+    if (elements.arenaObsVal) elements.arenaObsVal.textContent = '0';
+    drawArena();
+    if (isNewMission) {
+        logMessage('MISSION', '🚀 Nouvelle mission engagée : ancienne trajectoire réinitialisée.');
+    } else {
+        logMessage('SYS', 'Tracé et balises de l\'arène réinitialisés.');
+    }
+}
+
 if (elements.btnArenaClearTrail) {
     elements.btnArenaClearTrail.addEventListener('click', () => {
-        arenaState.trail = [];
-        arenaState.trailClearedAt = { x: arenaState.pose.x, y: arenaState.pose.y };
-        arenaState.tofPoints = [];
-        arenaState.obstacles = [];
-        arenaState.traps = [];
-        arenaState.grippedTargets = [];
-        arenaState.deliveredSlots = [false, false, false, false, false, false];
-        arenaState.deliveredCount = 0;
-        if (elements.arenaDeliveredVal) elements.arenaDeliveredVal.textContent = '0 / 6';
-        if (elements.arenaTrapsVal) elements.arenaTrapsVal.textContent = '0';
-        if (elements.arenaObsVal) elements.arenaObsVal.textContent = '0';
-        drawArena();
-        logMessage('SYS', 'Tracé et balises de l\'arène réinitialisés.');
+        clearArenaMissionData(false);
     });
 }
 if (elements.btnArenaToggleSensors) {
@@ -4303,8 +4381,19 @@ if (elements.btnArenaStartAuton) {
         setOperatingMode('auto');
     });
 }
+if (elements.btnFsStartAuton) {
+    elements.btnFsStartAuton.addEventListener('click', () => {
+        setOperatingMode('auto');
+    });
+}
 if (elements.btnArenaStopAuton) {
     elements.btnArenaStopAuton.addEventListener('click', () => {
+        sendCommand('MOTOR,STOP');
+        logMessage('SYS', 'Arrêt d\'urgence demandé depuis le Plan 2D (MOTOR,STOP).');
+    });
+}
+if (elements.btnFsStopAuton) {
+    elements.btnFsStopAuton.addEventListener('click', () => {
         sendCommand('MOTOR,STOP');
         logMessage('SYS', 'Arrêt d\'urgence demandé depuis le Plan 2D (MOTOR,STOP).');
     });
