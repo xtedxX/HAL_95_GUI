@@ -3690,17 +3690,17 @@ function parseArenaTelemetry(line) {
     }
 
     // 3. CAN,<x_mm>,<y_mm>,<ROUGE|VERT|BLEU>
-    const canMatch = trimmed.match(/^CAN,\s*(-?\d+),\s*(-?\d+),\s*([A-Za-z]+)/i);
+    const canMatch = trimmed.match(/\bCAN,\s*(-?\d+),\s*(-?\d+),\s*([A-Za-z]+)/i);
     if (canMatch) {
         addGrippedTarget(parseInt(canMatch[1], 10), parseInt(canMatch[2], 10), canMatch[3]);
-        return true;
+        if (/^CAN,\s*-?\d+,\s*-?\d+,\s*[A-Za-z]+$/i.test(trimmed)) return true;
     }
 
     // 4. TRAP,<x_mm>,<y_mm>,<ROUGE|VERT|BLEU>
-    const trapMatch = trimmed.match(/^TRAP,\s*(-?\d+),\s*(-?\d+),\s*([A-Za-z]+)/i);
+    const trapMatch = trimmed.match(/\bTRAP,\s*(-?\d+),\s*(-?\d+),\s*([A-Za-z]+)/i);
     if (trapMatch) {
         addTrapBlacklist(parseInt(trapMatch[1], 10), parseInt(trapMatch[2], 10), trapMatch[3]);
-        return true;
+        if (/^TRAP,\s*-?\d+,\s*-?\d+,\s*[A-Za-z]+$/i.test(trimmed)) return true;
     }
 
     // 5. DELIVERED,<num_canette>,<x_mm>,<y_mm>
@@ -3977,15 +3977,23 @@ function drawArena() {
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        ctx.fillStyle = '#FF1744';
+        let trapCol = '#FF1744';
+        if (trap.color === 'VERT' || trap.color === 'GREEN') trapCol = '#00E676';
+        else if (trap.color === 'BLEU' || trap.color === 'BLUE') trapCol = '#2979FF';
+
+        ctx.fillStyle = trapCol;
         ctx.beginPath();
-        ctx.arc(tPx, tPy, 5, 0, Math.PI * 2);
+        ctx.arc(tPx, tPy, 6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = '#FF1744';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([]);
+        ctx.stroke();
 
         ctx.font = 'bold 9px monospace';
-        ctx.fillStyle = '#FF5252';
+        ctx.fillStyle = '#FF8A80';
         ctx.textAlign = 'center';
-        ctx.fillText(`🚫 PIÈGE ${trap.color} (R180)`, tPx, tPy - 10);
+        ctx.fillText(`🚫 ${trap.color} (${trap.x}, ${trap.y})`, tPx, tPy - 11);
         ctx.restore();
     });
 
@@ -4040,7 +4048,7 @@ function drawArena() {
         ctx.font = 'bold 9px monospace';
         ctx.fillStyle = '#FFFFFF';
         ctx.textAlign = 'center';
-        ctx.fillText(`🎯 ${can.color}`, cPx, cPy - 11);
+        ctx.fillText(`🎯 ${can.color} (${can.x}, ${can.y})`, cPx, cPy - 11);
         ctx.restore();
     });
 
