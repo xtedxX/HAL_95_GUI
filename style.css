@@ -3336,6 +3336,57 @@ body.mobile-view-active .mobile-controls-panel {
     to   { box-shadow: 0 0 14px rgba(255, 30, 39, 0.9); }
 }
 
+.arena-field-dims {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.arena-dim-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted, #9aa4b2);
+}
+
+.arena-dim-input {
+    width: 68px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border-glass);
+    background: rgba(15, 23, 42, 0.85);
+    color: #fff;
+    font-family: var(--font-mono, monospace);
+    font-size: 12px;
+    text-align: right;
+}
+
+.arena-dim-input:focus-visible {
+    outline: 2px solid #00E676;
+    outline-offset: 2px;
+    border-color: #00E676;
+}
+
+.arena-dim-sep {
+    color: var(--text-muted, #9aa4b2);
+    font-size: 12px;
+}
+
+.arena-dim-apply {
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid #38bdf8;
+    color: #38bdf8;
+    font-weight: 700;
+}
+
+.arena-dim-apply:hover {
+    background: #38bdf8;
+    color: #000;
+}
+
 .arena-mission-actions {
     display: flex;
     align-items: center;

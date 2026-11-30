@@ -120,6 +120,9 @@ const elements = {
     statsFooterNote: document.getElementById('statsFooterNote'),
     btnArenaStartAuton: document.getElementById('btnArenaStartAuton'),
     btnArenaStopAuton: document.getElementById('btnArenaStopAuton'),
+    inputFieldLength: document.getElementById('inputFieldLength'),
+    inputFieldWidth: document.getElementById('inputFieldWidth'),
+    btnArenaSetField: document.getElementById('btnArenaSetField'),
     valTof: document.getElementById('valTof'),
     valApds: document.getElementById('valApds'),
     modalModeSelect: document.getElementById('modalModeSelect'),
@@ -842,7 +845,11 @@ async function connectBLE() {
         logMessage('HAL-95', 'Good morning, Dave. I am completely operational and all my circuits are functioning perfectly. Liaison BLE établie avec l\'ESP32.', 'hal-quote');
         pulseHalEye();
         startTimeSyncScheduler();
-        showModeSelectModal();
+        if (isPhoneMode()) {
+            await setOperatingMode('manual');
+        } else {
+            showModeSelectModal();
+        }
 
     } catch (error) {
         console.error('Erreur BLE:', error);
@@ -1342,6 +1349,11 @@ function setConnectionStatus(type, label) {
 // ==========================================================================
 // GESTION DU DIALOGUE DE SÉLECTION DU MODE OPÉRATOIRE (HAL 95)
 // ==========================================================================
+function isPhoneMode() {
+    return document.body.classList.contains('mobile-view-active') ||
+           window.matchMedia('(max-width: 820px), (pointer: coarse) and (max-width: 1024px)').matches;
+}
+
 function showModeSelectModal() {
     if (elements.modalModeSelect) {
         elements.modalModeSelect.classList.remove('hidden');
@@ -3654,6 +3666,8 @@ function parseArenaTelemetry(line) {
             arenaState.centerY = Math.round(wMm / 2);
             arenaState.deliverLineX = lMm - 120;
             arenaState.deliverSlotX = lMm - 50;
+            if (elements.inputFieldLength) elements.inputFieldLength.value = String(lMm);
+            if (elements.inputFieldWidth) elements.inputFieldWidth.value = String(wMm);
             if (arenaState.activeTab === 'arena') drawArena();
         }
         return true;
@@ -4242,7 +4256,40 @@ document.querySelectorAll('.btn-target-pill').forEach(btn => {
     });
 });
 
-// Boutons mission rapide Arène
+// Boutons mission rapide Arène & dimensions du terrain
+if (elements.btnArenaSetField) {
+    const applyFieldDimensions = async () => {
+        const rawL = parseInt(elements.inputFieldLength?.value ?? '', 10);
+        const rawW = parseInt(elements.inputFieldWidth?.value ?? '', 10);
+        if (!Number.isFinite(rawL) || !Number.isFinite(rawW) ||
+            rawL < 800 || rawL > 4000 || rawW < 600 || rawW > 3000) {
+            logMessage('ERR', 'Dimensions terrain invalides (L: 800–4000 mm, l: 600–3000 mm).', 'error-msg');
+            return;
+        }
+        arenaState.fieldLength = rawL;
+        arenaState.fieldWidth = rawW;
+        arenaState.centerX = Math.round(rawL / 2);
+        arenaState.centerY = Math.round(rawW / 2);
+        arenaState.deliverLineX = rawL - 120;
+        arenaState.deliverSlotX = rawL - 50;
+        if (arenaState.activeTab === 'arena') drawArena();
+        const cmd = `FIELD,${rawL},${rawW}`;
+        await sendCommand(cmd);
+        logMessage('MISSION', `📐 Dimensions terrain envoyées au STM32 : ${rawL} × ${rawW} mm`);
+    };
+
+    elements.btnArenaSetField.addEventListener('click', applyFieldDimensions);
+    [elements.inputFieldLength, elements.inputFieldWidth].forEach((input) => {
+        if (!input) return;
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.isComposing) {
+                e.preventDefault();
+                applyFieldDimensions();
+            }
+        });
+    });
+}
+
 if (elements.btnArenaStartAuton) {
     elements.btnArenaStartAuton.addEventListener('click', () => {
         setOperatingMode('auto');

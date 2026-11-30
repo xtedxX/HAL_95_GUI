@@ -554,6 +554,20 @@
                                 </div>
                             </div>
 
+                            <div class="arena-field-dims" title="Dimensions du terrain (en mm) envoyées au STM32 (FIELD,L,l)">
+                                <span class="arena-ctrl-label">TERRAIN (mm) :</span>
+                                <label class="arena-dim-field" for="inputFieldLength">
+                                    <span>L</span>
+                                    <input type="number" id="inputFieldLength" name="fieldLength" class="arena-dim-input" min="800" max="4000" step="10" value="2000" inputmode="numeric" enterkeyhint="done">
+                                </label>
+                                <span class="arena-dim-sep">&times;</span>
+                                <label class="arena-dim-field" for="inputFieldWidth">
+                                    <span>l</span>
+                                    <input type="number" id="inputFieldWidth" name="fieldWidth" class="arena-dim-input" min="600" max="3000" step="10" value="1020" inputmode="numeric" enterkeyhint="done">
+                                </label>
+                                <button type="button" class="btn btn-sm arena-dim-apply" id="btnArenaSetField" title="Envoyer FIELD,L,l au STM32">APPLIQUER</button>
+                            </div>
+
                             <div class="arena-mission-actions">
                                 <button type="button" class="btn btn-sm btn-auton-start" id="btnArenaStartAuton" title="Démarrer la mission autonome (MODE,AUTO)">
                                     <span>▶ DÉPART AUTO</span>
