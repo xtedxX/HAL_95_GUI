@@ -3431,20 +3431,20 @@ if (elements.mbtnBeep) {
 // 8. PLAN 2D TACTIQUE & RÉFLEXION AUTONOME (ARÈNE 2000 x 1020 mm par défaut)
 // ==========================================================================
 const arenaState = {
-    fieldLength: 2000,       // Longueur X (mm)
-    fieldWidth: 1020,        // Largeur Y (mm)
-    centerX: 1000,           // Centre X (mm)
-    centerY: 510,            // Centre Y (mm)
+    fieldLength: 3000,       // Longueur X (mm)
+    fieldWidth: 2000,        // Largeur Y (mm)
+    centerX: 1500,           // Centre X (mm)
+    centerY: 1000,           // Centre Y (mm)
     geofenceMargin: 80,      // Marge de sécurité geofence virtuelle (mm)
 
-    // Zone peigne de livraison (X = 1880..1950 mm, 6 casiers)
-    deliverLineX: 1880,
-    deliverSlotX: 1950,
+    // Zone peigne de livraison (X = 2880..2950 mm, 6 casiers)
+    deliverLineX: 2880,
+    deliverSlotX: 2950,
     deliverYBase: 150,
     deliverYStep: 100, // Y = 150 + (k % 6) * 100 -> 150, 250, 350, 450, 550, 650 mm
 
     // Pose actuelle robot (2 Hz en veille, 10 Hz en mission/stream)
-    pose: { x: 72, y: 510, theta: 0 },
+    pose: { x: 72, y: 1000, theta: 0 },
     odometryDistMm: 0,
     trail: [],               // [{x, y, theta, t}]
     trailClearedAt: null,
