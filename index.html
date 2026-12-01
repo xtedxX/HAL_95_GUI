@@ -168,6 +168,20 @@
                         <option value="ANIM:CYBER">⚡ Anim : Cyber Dual</option>
                         <option value="ANIM:SMILEY">😊 Anim : Smiley</option>
                     </select>
+
+                    <select id="selectMobileBatColor" class="hal-select hal-select-sm mobile-ring-select"
+                        title="Couleur de la barre 10 LEDs batterie (ESP32)">
+                        <option value="AUTO">🔋 Barre : Auto</option>
+                        <option value="BLANC">⚪ Barre : Blanc</option>
+                        <option value="MARRON">🟤 Barre : Marron</option>
+                        <option value="VIOLET">🟣 Barre : Violet</option>
+                        <option value="CYAN">🩵 Barre : Cyan</option>
+                        <option value="ROSE">🩷 Barre : Rose</option>
+                        <option value="ORANGE">🟠 Barre : Orange</option>
+                        <option value="VERT">🟢 Barre : Vert</option>
+                        <option value="BLEU">🔵 Barre : Bleu</option>
+                        <option value="ROUGE">🔴 Barre : Rouge</option>
+                    </select>
                 </div>
             </div>
         </header>
@@ -790,6 +804,30 @@
 
                     <div class="led-control-bar">
                         <div class="led-control-group">
+                            <span class="led-control-label">🔋 BATTERIE :</span>
+                            <select id="selectBatColor" class="hal-select hal-select-sm" title="Couleur de la barre 10 LEDs en mode batterie (ESP32)">
+                                <option value="AUTO">✨ Auto (SoC)</option>
+                                <option value="BLANC">⚪ Blanc</option>
+                                <option value="MARRON">🟤 Marron</option>
+                                <option value="VIOLET">🟣 Violet</option>
+                                <option value="CYAN">🩵 Cyan</option>
+                                <option value="ROSE">🩷 Rose</option>
+                                <option value="ORANGE">🟠 Orange</option>
+                                <option value="VERT">🟢 Vert</option>
+                                <option value="BLEU">🔵 Bleu</option>
+                                <option value="ROUGE">🔴 Rouge</option>
+                            </select>
+                        </div>
+
+                        <label class="switch-container" title="Allumer ou éteindre la barre de 10 LEDs sur le robot (ESP32)">
+                            <input type="checkbox" id="chkLedBar" checked>
+                            <span class="switch-slider"></span>
+                            <span class="switch-text">💡 Barre 10 LEDs</span>
+                        </label>
+                    </div>
+
+                    <div class="led-control-bar">
+                        <div class="led-control-group">
                             <span class="led-control-label">💍 ANNEAU :</span>
                             <select id="selectPcRingChase" class="hal-select hal-select-sm" title="Chenillard ou animation spéciale de l'anneau NeoPixel (STM32)">
                                 <option value="ANIM:OFF">✨ Chenillard : Off</option>
@@ -954,6 +992,10 @@
                             <button type="button" class="mdeck-btn mdeck-sound" id="mbtnBeep">
                                 <span class="mdeck-icon">🔔</span>
                                 <span class="mdeck-text">BIP</span>
+                            </button>
+                            <button type="button" class="mdeck-btn mdeck-sound" id="mbtnLedBar" aria-pressed="true">
+                                <span class="mdeck-icon">💡</span>
+                                <span class="mdeck-text">BARRE: ON</span>
                             </button>
                             <button type="button" class="mdeck-btn mdeck-poweroff" id="mbtnPowerOff">
                                 <span class="mdeck-icon">⏻</span>

@@ -91,6 +91,10 @@ const elements = {
     tagBrakeStatus: document.getElementById('tagBrakeStatus'),
     tagMissionChrono: document.getElementById('tagMissionChrono'),
     selectChgColor: document.getElementById('selectChgColor'),
+    selectBatColor: document.getElementById('selectBatColor'),
+    selectMobileBatColor: document.getElementById('selectMobileBatColor'),
+    chkLedBar: document.getElementById('chkLedBar'),
+    mbtnLedBar: document.getElementById('mbtnLedBar'),
     selectChgAnim: document.getElementById('selectChgAnim'),
     chkBrakeLight: document.getElementById('chkBrakeLight'),
     selectOledPage: document.getElementById('selectOledPage'),
@@ -1713,6 +1717,36 @@ if (elements.selectChgColor) {
         await sendCommand(`CHG_COLOR:${color}`);
         logMessage('SYS', `Couleur de l'animation de charge réglée sur : ${color}`);
     });
+}
+const applyBatColor = async (color) => {
+    if (elements.selectBatColor) elements.selectBatColor.value = color;
+    if (elements.selectMobileBatColor) elements.selectMobileBatColor.value = color;
+    await sendCommand(`BAT_COLOR:${color}`);
+    logMessage('SYS', `Couleur de la barre batterie réglée sur : ${color}`);
+};
+if (elements.selectBatColor) {
+    elements.selectBatColor.addEventListener('change', (e) => applyBatColor(e.target.value));
+}
+if (elements.selectMobileBatColor) {
+    elements.selectMobileBatColor.addEventListener('change', (e) => applyBatColor(e.target.value));
+}
+let ledBarEnabled = true;
+const applyLedBarState = async (enabled) => {
+    ledBarEnabled = !!enabled;
+    if (elements.chkLedBar) elements.chkLedBar.checked = ledBarEnabled;
+    if (elements.mbtnLedBar) {
+        elements.mbtnLedBar.setAttribute('aria-pressed', String(ledBarEnabled));
+        const txt = elements.mbtnLedBar.querySelector('.mdeck-text');
+        if (txt) txt.textContent = ledBarEnabled ? 'BARRE: ON' : 'BARRE: OFF';
+    }
+    await sendCommand(`BAR_LED:${ledBarEnabled ? 1 : 0}`);
+    logMessage('SYS', `Barre 10 LEDs : ${ledBarEnabled ? 'ALLUMÉE' : 'ÉTEINTE'}`);
+};
+if (elements.chkLedBar) {
+    elements.chkLedBar.addEventListener('change', (e) => applyLedBarState(e.target.checked));
+}
+if (elements.mbtnLedBar) {
+    elements.mbtnLedBar.addEventListener('click', () => applyLedBarState(!ledBarEnabled));
 }
 if (elements.selectChgAnim) {
     elements.selectChgAnim.addEventListener('change', async (e) => {
