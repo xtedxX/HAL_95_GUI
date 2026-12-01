@@ -2264,6 +2264,11 @@ function recoverMjpegStream(reason = 'Signal interrompu ou flux gelé') {
         }
 
         // Cache-buster pour forcer le navigateur à ouvrir une nouvelle socket TCP propre
+        if (!isPhoneMode()) {
+            elements.mjpegFeed.crossOrigin = 'anonymous';
+        } else {
+            elements.mjpegFeed.removeAttribute('crossOrigin');
+        }
         const sep = espCamStreamUrl.includes('?') ? '&' : '?';
         const freshUrl = `${espCamStreamUrl}${sep}_t=${Date.now()}`;
         elements.mjpegFeed.src = freshUrl;
@@ -2411,6 +2416,8 @@ function rgbToHsvFast(r, g, b) {
     h *= 60;
     return [h, s, v];
 }
+
+let corsTaintWarned = false;
 
 // Analyse d'image haute cadence & zéro-allocation : Segmentation couleur, pontage de reflets et surveillance anti-gel
 function analyzeFrame(mediaElement) {
@@ -2629,6 +2636,10 @@ function analyzeFrame(mediaElement) {
         return detected;
 
     } catch (e) {
+        if (e && e.name === 'SecurityError' && !corsTaintWarned) {
+            corsTaintWarned = true;
+            logMessage('ERR', '⚠️ Analyse HSV bloquée par CORS (canvas tainted). Vérifiez crossOrigin="anonymous" et Access-Control-Allow-Origin: * sur l\'ESP32-CAM.', 'error-msg');
+        }
         return [];
     }
 }
@@ -2821,10 +2832,16 @@ if (elements.btnConnectEspCam) {
         streamWatchdog.identicalHashCount = 0;
 
         if (isPhoneMode() && streamUrl.startsWith('https://')) {
+            elements.mjpegFeed.removeAttribute('crossOrigin');
             const captureUrl = streamUrl.replace(/\/stream(\?.*)?$/i, '/capture');
             startPhoneCaptureLoop(captureUrl);
         } else {
             stopPhoneCaptureLoop();
+            if (!isPhoneMode()) {
+                elements.mjpegFeed.crossOrigin = 'anonymous';
+            } else {
+                elements.mjpegFeed.removeAttribute('crossOrigin');
+            }
             const sep = streamUrl.includes('?') ? '&' : '?';
             elements.mjpegFeed.src = `${streamUrl}${sep}_t=${Date.now()}`;
         }
