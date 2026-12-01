@@ -2420,7 +2420,7 @@ function analyzeFrame(mediaElement) {
     const isImg = mediaElement.tagName === 'IMG';
     if (isVideo && (mediaElement.videoWidth === 0 || mediaElement.readyState < 2)) return [];
     if (isImg && (!mediaElement.complete || mediaElement.naturalWidth === 0)) {
-        if (state.webcamActive && !elements.mjpegFeed.classList.contains('hidden')) {
+        if (!isPhoneMode() && state.webcamActive && !elements.mjpegFeed.classList.contains('hidden')) {
             if (Date.now() - streamWatchdog.lastActiveTime > 2000) {
                 recoverMjpegStream('Trame d\'image non disponible');
             }
@@ -2758,9 +2758,11 @@ if (elements.btnConnectEspCam) {
         espCamStreamUrl = streamUrl;
         try {
             const parsed = new URL(streamUrl);
-            espCamBaseUrl = `${parsed.protocol}//${parsed.hostname}:80`;
+            espCamBaseUrl = (parsed.protocol === 'https:')
+                ? parsed.origin
+                : `${parsed.protocol}//${parsed.hostname}:80`;
         } catch (_) {
-            espCamBaseUrl = 'http://192.168.4.1:80';
+            espCamBaseUrl = isPhoneMode() ? 'https://192.168.4.1:8443' : 'http://192.168.4.1:80';
         }
 
         logMessage('SYS', `Tentative de connexion au flux ESP32-CAM (${streamUrl})...`);
@@ -3147,7 +3149,7 @@ function startVisionSimulationOverlay() {
         }
 
         // Watchdog de flux périodique : si le flux est censé tourner mais aucune image n'arrive depuis 2.5s
-        if (!elements.mjpegFeed.classList.contains('hidden')) {
+        if (!isPhoneMode() && !elements.mjpegFeed.classList.contains('hidden')) {
             const now = Date.now();
             if (now - streamWatchdog.lastActiveTime > 2600 && !streamWatchdog.isReconnecting) {
                 recoverMjpegStream('Absence de trame vidéo depuis > 2.5s');
