@@ -1200,8 +1200,10 @@ async function sendMotorDirect(leftPwm, rightPwm, force = false) {
 
 // Arrêt d'urgence universel des moteurs
 async function stopMotorsEmergency() {
-    if (state.autoTracking) {
+    if (state.autoTracking || visionState.waitingForStm32Relay) {
         state.autoTracking = false;
+        visionState.waitingForStm32Relay = false;
+        isScanning360 = false;
         updateAutoTrackUI();
         await sendCommand('STREAM,OFF');
     }
@@ -1907,11 +1909,13 @@ function updateManualDrive() {
             manualDriveTimer = setInterval(updateManualDrive, 75); // 75 ms (~13 Hz) : élimine tout trou d'air vis-à-vis du watchdog 500ms
         }
         // Priorité absolue au pilote humain : débrayage immédiat de la traque automatique
-        if (state.autoTracking) {
+        if (state.autoTracking || visionState.waitingForStm32Relay) {
             state.autoTracking = false;
+            visionState.waitingForStm32Relay = false;
+            isScanning360 = false;
             updateAutoTrackUI();
             sendCommand('STREAM,OFF');
-            logMessage('HAL-95', '[PILOTAGE] Reprise en main manuelle au clavier (Traque auto interrompue).', 'hal-quote');
+            logMessage('HAL-95', '[PILOTAGE] Reprise en main manuelle (Traque auto interrompue).', 'hal-quote');
         }
 
         let Vg = 0;
@@ -3577,6 +3581,17 @@ function setupDpadButton(btn, dir) {
             driveKeys.up = driveKeys.down = driveKeys.left = driveKeys.right = false;
             stopMotorsEmergency();
             return;
+        }
+
+        // Si la traque auto (ou relais STM32) est active, un appui D-Pad l'interrompt immédiatement sans attendre 110 ms
+        if (state.autoTracking || visionState.waitingForStm32Relay) {
+            state.autoTracking = false;
+            visionState.waitingForStm32Relay = false;
+            isScanning360 = false;
+            updateAutoTrackUI();
+            sendCommand('STREAM,OFF');
+            sendMotorDirect(0, 0, true);
+            logMessage('HAL-95', '[PILOTAGE] Appui D-Pad : Traque auto interrompue immédiatement.', 'hal-quote');
         }
 
         cancelHold();
