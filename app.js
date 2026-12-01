@@ -1910,11 +1910,13 @@ function updateManualDrive() {
         }
         // Priorité absolue au pilote humain : débrayage immédiat de la traque automatique
         if (state.autoTracking || visionState.waitingForStm32Relay) {
+            const wasRelay = visionState.waitingForStm32Relay;
             state.autoTracking = false;
             visionState.waitingForStm32Relay = false;
             isScanning360 = false;
             updateAutoTrackUI();
             sendCommand('STREAM,OFF');
+            if (wasRelay) sendCommand('MOTOR,STOP');
             logMessage('HAL-95', '[PILOTAGE] Reprise en main manuelle (Traque auto interrompue).', 'hal-quote');
         }
 
@@ -1977,10 +1979,16 @@ function updateManualDrive() {
 }
 
 function handleDrivingKeyEvent(e, isKeyDown) {
-    // Ne pas intercepter si l'utilisateur saisit du texte dans un champ de commande ou formulaire
+    // Ne pas intercepter uniquement si l'utilisateur saisit du texte (pas sur les sliders range/checkbox)
     const activeEl = document.activeElement;
-    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')) {
-        return;
+    if (activeEl) {
+        const tag = activeEl.tagName;
+        const inputType = (tag === 'INPUT') ? (activeEl.type || 'text').toLowerCase() : '';
+        const isTextInput = (tag === 'TEXTAREA' || tag === 'SELECT' || activeEl.isContentEditable ||
+            (tag === 'INPUT' && ['text', 'number', 'password', 'search', 'url', 'email', 'tel'].includes(inputType)));
+        if (isTextInput) {
+            return;
+        }
     }
 
     // Gestion universelle de la touche Espace pour l'Arrêt d'Urgence immédiat
