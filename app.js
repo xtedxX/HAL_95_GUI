@@ -2648,8 +2648,45 @@ function analyzeFrame(mediaElement) {
     }
 }
 
+let phoneCaptureActive = false;
+let phoneCaptureTimer = null;
+
+function stopPhoneCaptureLoop() {
+    phoneCaptureActive = false;
+    if (phoneCaptureTimer) {
+        clearTimeout(phoneCaptureTimer);
+        phoneCaptureTimer = null;
+    }
+}
+
+function startPhoneCaptureLoop(captureBaseUrl) {
+    stopPhoneCaptureLoop();
+    phoneCaptureActive = true;
+    const loadNext = () => {
+        if (!phoneCaptureActive || !state.webcamActive || !elements.mjpegFeed ||
+            elements.mjpegFeed.classList.contains('hidden')) {
+            return;
+        }
+        const sep = captureBaseUrl.includes('?') ? '&' : '?';
+        elements.mjpegFeed.src = `${captureBaseUrl}${sep}_t=${Date.now()}`;
+    };
+    if (elements.mjpegFeed) {
+        elements.mjpegFeed.onload = () => {
+            if (!phoneCaptureActive) return;
+            streamWatchdog.lastActiveTime = Date.now();
+            phoneCaptureTimer = setTimeout(loadNext, 30);
+        };
+        elements.mjpegFeed.onerror = () => {
+            if (!phoneCaptureActive) return;
+            phoneCaptureTimer = setTimeout(loadNext, 350);
+        };
+    }
+    loadNext();
+}
+
 // Arrêt du flux vidéo et retour à la mire de veille HAL 9000
 function stopVision() {
+    stopPhoneCaptureLoop();
     state.webcamActive = false;
     visionState.detectedCans = [];
     visionState.primaryTarget = null;
@@ -2722,7 +2759,7 @@ if (elements.mjpegFeed) {
     });
 
     elements.mjpegFeed.addEventListener('error', () => {
-        if (state.webcamActive && !elements.mjpegFeed.classList.contains('hidden')) {
+        if (!isPhoneMode() && state.webcamActive && !elements.mjpegFeed.classList.contains('hidden')) {
             recoverMjpegStream('Erreur socket HTTP ou coupure Wi-Fi');
         }
     });
@@ -2767,9 +2804,6 @@ if (elements.btnConnectEspCam) {
 
         logMessage('SYS', `Tentative de connexion au flux ESP32-CAM (${streamUrl})...`);
 
-        // Cache-buster à l'initialisation
-        const sep = streamUrl.includes('?') ? '&' : '?';
-        elements.mjpegFeed.src = `${streamUrl}${sep}_t=${Date.now()}`;
         elements.mjpegFeed.classList.remove('hidden');
         elements.videoFeed.classList.add('hidden');
         elements.visionPlaceholder.classList.add('hidden');
@@ -2779,6 +2813,15 @@ if (elements.btnConnectEspCam) {
         state.webcamActive = true;
         streamWatchdog.lastActiveTime = Date.now();
         streamWatchdog.identicalHashCount = 0;
+
+        if (isPhoneMode() && streamUrl.startsWith('https://')) {
+            const captureUrl = streamUrl.replace(/\/stream(\?.*)?$/i, '/capture');
+            startPhoneCaptureLoop(captureUrl);
+        } else {
+            stopPhoneCaptureLoop();
+            const sep = streamUrl.includes('?') ? '&' : '?';
+            elements.mjpegFeed.src = `${streamUrl}${sep}_t=${Date.now()}`;
+        }
         updateStreamHealthUI('active', perfSettings.isEco ? 'SCAN ÉCO (10Hz)' : 'SCAN ACTIF');
 
         logMessage('HAL-95', 'Capteur optique ESP32-CAM relié. Surveillance anti-gel & régulation active.', 'hal-quote');
