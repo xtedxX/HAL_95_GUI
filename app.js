@@ -2650,12 +2650,17 @@ function analyzeFrame(mediaElement) {
 
 let phoneCaptureActive = false;
 let phoneCaptureTimer = null;
+let phoneCaptureStallTimer = null;
 
 function stopPhoneCaptureLoop() {
     phoneCaptureActive = false;
     if (phoneCaptureTimer) {
         clearTimeout(phoneCaptureTimer);
         phoneCaptureTimer = null;
+    }
+    if (phoneCaptureStallTimer) {
+        clearTimeout(phoneCaptureStallTimer);
+        phoneCaptureStallTimer = null;
     }
 }
 
@@ -2667,18 +2672,34 @@ function startPhoneCaptureLoop(captureBaseUrl) {
             elements.mjpegFeed.classList.contains('hidden')) {
             return;
         }
+        if (phoneCaptureStallTimer) {
+            clearTimeout(phoneCaptureStallTimer);
+        }
+        phoneCaptureStallTimer = setTimeout(() => {
+            if (phoneCaptureActive) {
+                loadNext();
+            }
+        }, 1500);
         const sep = captureBaseUrl.includes('?') ? '&' : '?';
         elements.mjpegFeed.src = `${captureBaseUrl}${sep}_t=${Date.now()}`;
     };
     if (elements.mjpegFeed) {
         elements.mjpegFeed.onload = () => {
             if (!phoneCaptureActive) return;
+            if (phoneCaptureStallTimer) {
+                clearTimeout(phoneCaptureStallTimer);
+                phoneCaptureStallTimer = null;
+            }
             streamWatchdog.lastActiveTime = Date.now();
-            phoneCaptureTimer = setTimeout(loadNext, 30);
+            requestAnimationFrame(loadNext);
         };
         elements.mjpegFeed.onerror = () => {
             if (!phoneCaptureActive) return;
-            phoneCaptureTimer = setTimeout(loadNext, 350);
+            if (phoneCaptureStallTimer) {
+                clearTimeout(phoneCaptureStallTimer);
+                phoneCaptureStallTimer = null;
+            }
+            phoneCaptureTimer = setTimeout(loadNext, 250);
         };
     }
     loadNext();
