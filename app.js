@@ -3591,17 +3591,6 @@ function setupDpadButton(btn, dir) {
             return;
         }
 
-        // Si la traque auto (ou relais STM32) est active, un appui D-Pad l'interrompt immédiatement sans attendre 110 ms
-        if (state.autoTracking || visionState.waitingForStm32Relay) {
-            state.autoTracking = false;
-            visionState.waitingForStm32Relay = false;
-            isScanning360 = false;
-            updateAutoTrackUI();
-            sendCommand('STREAM,OFF');
-            sendMotorDirect(0, 0, true);
-            logMessage('HAL-95', '[PILOTAGE] Appui D-Pad : Traque auto interrompue immédiatement.', 'hal-quote');
-        }
-
         cancelHold();
         isPressed = false;
         activePointerId = e.pointerId;
