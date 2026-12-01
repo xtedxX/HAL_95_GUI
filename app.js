@@ -2325,9 +2325,9 @@ const visionState = {
 
 const HSV_CAL_STORAGE_KEY = 'hal95_hsv_cal_v1';
 const DEFAULT_HSV_CAL = {
-    red:   { hMin: 345, hMax: 18,  sMin: 35, vMin: 18 },
-    green: { hMin: 75,  hMax: 165, sMin: 30, vMin: 18 },
-    blue:  { hMin: 180, hMax: 255, sMin: 30, vMin: 18 }
+    red:   { hMin: 340, hMax: 20,  sMin: 25, vMin: 18 },
+    green: { hMin: 75,  hMax: 165, sMin: 25, vMin: 18 },
+    blue:  { hMin: 180, hMax: 255, sMin: 28, vMin: 18 }
 };
 
 function loadHsvCalibration() {
@@ -2458,10 +2458,10 @@ function analyzeFrame(mediaElement) {
         let totalLum = 0;
         let sampledPixelCount = 0;
 
-        // Échantillonnage pixel par pas de 2
+        // Échantillonnage dense horizontalement (x+=1, y+=2) pour mieux capter les canettes fines/éloignées
         for (let y = 0; y < curH; y += 2) {
             const rowIdx = Math.floor(y / curCell) * GRID_COLS;
-            for (let x = 0; x < curW; x += 2) {
+            for (let x = 0; x < curW; x += 1) {
                 const idx = (y * curW + x) * 4;
                 const r = data[idx];
                 const g = data[idx + 1];
@@ -2585,7 +2585,8 @@ function analyzeFrame(mediaElement) {
                 mergedBlobs.push(b1);
             }
 
-            // 3. Filtrage géométrique de la canette 33 cL
+            // 3. Filtrage géométrique de la canette 33 cL (tolérant aux canettes éloignées / étroites)
+            const samplesPerCell = curCell * Math.ceil(curCell / 2);
             for (const blob of mergedBlobs) {
                 const cellWidth = (blob.maxC - blob.minC + 1);
                 const cellHeight = (blob.maxR - blob.minR + 1);
@@ -2593,7 +2594,8 @@ function analyzeFrame(mediaElement) {
                 const pxHeight = cellHeight * curCell;
                 const ratio = pxHeight / pxWidth;
 
-                if (cellHeight >= 3 && blob.totalPixels >= 30 && ratio >= 0.75 && ratio <= 3.6) {
+                const validHeight = (cellHeight >= 3) || (cellHeight >= 2 && ratio >= 1.2);
+                if (validHeight && blob.totalPixels >= 24 && ratio >= 0.75 && ratio <= 4.6) {
                     const centerX = (blob.minC * curCell + (blob.maxC + 1) * curCell) / 2;
                     const centerY = (blob.minR * curCell + (blob.maxR + 1) * curCell) / 2;
 
@@ -2601,7 +2603,7 @@ function analyzeFrame(mediaElement) {
                     const estimatedDist = Math.max(0.15, Math.min(3.0, (70.0 / Math.max(15, pxHeight * (320 / curW))))).toFixed(2);
 
                     const aspectScore = Math.max(0, 100 - Math.abs(ratio - 1.8) * 32);
-                    const pixelDensity = Math.min(100, Math.round((blob.totalPixels / (cellWidth * cellHeight * 25)) * 100));
+                    const pixelDensity = Math.min(100, Math.round((blob.totalPixels / (cellWidth * cellHeight * samplesPerCell)) * 100));
                     const score = Math.min(99, Math.max(35, Math.round(aspectScore * 0.5 + pixelDensity * 0.5)));
 
                     if (score >= 38 && score <= 65) {
