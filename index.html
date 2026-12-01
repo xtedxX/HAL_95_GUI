@@ -264,6 +264,7 @@
                     <button class="macro-btn" data-cmd="JINGLE" title="Jouer le jingle de victoire">🎵 JINGLE</button>
                     <button class="macro-btn" data-cmd="BUZZ,STARWARS" title="Jouer la Marche Impériale (Star Wars)">⭐ STAR WARS</button>
                     <button class="macro-btn" data-cmd="BUZZ,DAISY" title="Jouer Daisy Bell (Chanson mythique de HAL 9000)">🎶 DAISY</button>
+                    <button class="macro-btn" data-cmd="BUZZ,XMAS" title="Jouer We Wish You a Merry Christmas">🎄 NOËL</button>
                     <button class="macro-btn" data-cmd="SENS?" title="Interroger l'état instantané des capteurs STM32 (ToF G/D & APDS-9960)">📏 SENS?</button>
                     <button class="macro-btn" data-cmd="OLED:EYE:HAL" title="Afficher immédiatement l'Œil rouge mythique de HAL-9000 sur l'écran OLED">🔴 OLED HAL</button>
                     <button class="macro-btn" data-cmd="OLED:EYE:EYES" title="Afficher les Yeux animés réagissant aux vitesses moteurs Vg/Vd sur l'écran OLED">👀 OLED YEUX</button>
@@ -702,6 +703,44 @@
                         </label>
                     </div>
 
+                    <!-- CALIBRATION HSV (PIPETTE & SEUILS SAUVEGARDÉS) -->
+                    <div class="hsv-cal-card" id="hsvCalCard">
+                        <div class="hsv-cal-header">
+                            <span class="hsv-cal-title">🎨 CALIBRATION HSV (PC)</span>
+                            <div class="hsv-cal-colors">
+                                <button type="button" class="hsv-color-pill active" data-hsv-color="red">🔴 Rouge</button>
+                                <button type="button" class="hsv-color-pill" data-hsv-color="green">🟢 Vert</button>
+                                <button type="button" class="hsv-color-pill" data-hsv-color="blue">🔵 Bleu</button>
+                            </div>
+                            <div class="hsv-cal-actions">
+                                <button type="button" class="btn btn-sm hsv-pipette-btn" id="btnHsvPipette" title="Cliquer puis cliquer sur une canette dans la vidéo pour calibrer">🎯 Pipette</button>
+                                <button type="button" class="btn btn-sm hsv-reset-btn" id="btnHsvReset" title="Réinitialiser les seuils HSV par défaut">↺ Défaut</button>
+                            </div>
+                        </div>
+                        <div class="hsv-sliders-grid">
+                            <label class="hsv-slider-row" for="rngHsvHMin">
+                                <span>H min</span>
+                                <input type="range" id="rngHsvHMin" min="0" max="359" value="345">
+                                <span class="hsv-val-badge" id="valHsvHMin">345°</span>
+                            </label>
+                            <label class="hsv-slider-row" for="rngHsvHMax">
+                                <span>H max</span>
+                                <input type="range" id="rngHsvHMax" min="0" max="359" value="18">
+                                <span class="hsv-val-badge" id="valHsvHMax">18°</span>
+                            </label>
+                            <label class="hsv-slider-row" for="rngHsvSMin">
+                                <span>S min</span>
+                                <input type="range" id="rngHsvSMin" min="5" max="95" value="35">
+                                <span class="hsv-val-badge" id="valHsvSMin">35%</span>
+                            </label>
+                            <label class="hsv-slider-row" for="rngHsvVMin">
+                                <span>V min</span>
+                                <input type="range" id="rngHsvVMin" min="5" max="90" value="18">
+                                <span class="hsv-val-badge" id="valHsvVMin">18%</span>
+                            </label>
+                        </div>
+                    </div>
+
                     <div class="control-row">
                         <label>Asservissement robotique STM32 :</label>
                         <span class="toggle-status hal-status-ready" id="asservStatus">STANDBY (RÈGLES DÉFINIES)</span>
@@ -903,6 +942,14 @@
                             <button type="button" class="mdeck-btn mdeck-sound" id="mbtnStarWars">
                                 <span class="mdeck-icon">⭐</span>
                                 <span class="mdeck-text">STAR WARS</span>
+                            </button>
+                            <button type="button" class="mdeck-btn mdeck-sound" id="mbtnVictory">
+                                <span class="mdeck-icon">🎵</span>
+                                <span class="mdeck-text">VICTOIRE</span>
+                            </button>
+                            <button type="button" class="mdeck-btn mdeck-sound" id="mbtnXmas">
+                                <span class="mdeck-icon">🎄</span>
+                                <span class="mdeck-text">NOËL</span>
                             </button>
                             <button type="button" class="mdeck-btn mdeck-sound" id="mbtnBeep">
                                 <span class="mdeck-icon">🔔</span>

@@ -1030,6 +1030,12 @@ body .terminal-restore-fab.visible {
     z-index: 5;
 }
 
+#visionOverlay.pipette-active {
+    pointer-events: auto;
+    cursor: crosshair;
+    box-shadow: inset 0 0 0 2px #00E676;
+}
+
 /* Assemblage de l'œil physique de HAL 9000 */
 .vision-placeholder.hal-eye-lens {
     text-align: center;
@@ -3373,6 +3379,88 @@ body.mobile-view-active .mobile-controls-panel {
 @keyframes mdiag-pulse {
     from { box-shadow: 0 0 6px rgba(255, 30, 39, 0.45); }
     to   { box-shadow: 0 0 14px rgba(255, 30, 39, 0.9); }
+}
+
+.hsv-cal-card {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid var(--border-glass);
+}
+
+.hsv-cal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.hsv-cal-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #e2e8f0;
+}
+
+.hsv-cal-colors,
+.hsv-cal-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.hsv-color-pill {
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-glass);
+    background: rgba(30, 41, 59, 0.8);
+    color: #cbd5e1;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.hsv-color-pill.active {
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.2);
+    color: #fff;
+    font-weight: 700;
+}
+
+.hsv-pipette-btn.active {
+    background: #00E676;
+    color: #000;
+    border-color: #00E676;
+    font-weight: 700;
+}
+
+.hsv-sliders-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+}
+
+.hsv-slider-row {
+    display: grid;
+    grid-template-columns: 44px 1fr 42px;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #cbd5e1;
+}
+
+.hsv-slider-row input[type="range"] {
+    width: 100%;
+    accent-color: #38bdf8;
+}
+
+.hsv-val-badge {
+    font-family: var(--font-mono, monospace);
+    text-align: right;
+    color: #38bdf8;
 }
 
 .arena-field-dims {

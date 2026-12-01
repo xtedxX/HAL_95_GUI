@@ -2141,6 +2141,10 @@ if (elements.btnArenaFullscreen && elements.arenaCanvasContainer) {
 
 let espCamBaseUrl = 'http://192.168.4.1';
 let espCamStreamUrl = 'http://192.168.4.1:81/stream';
+if (window.location.protocol === 'https:' && isPhoneMode()) {
+    espCamBaseUrl = 'https://192.168.4.1';
+    espCamStreamUrl = 'https://192.168.4.1:8443/stream';
+}
 let espCamFlashState = false;
 
 // --------------------------------------------------------------------------
@@ -2275,8 +2279,50 @@ const visionState = {
     primaryTarget: null,
     smoothedTarget: null,
     lastProcessMs: 0,
-    sceneLuminance: 0.5
+    sceneLuminance: 0.5,
+    waitingForStm32Relay: false,
+    relayStartedAt: 0
 };
+
+const HSV_CAL_STORAGE_KEY = 'hal95_hsv_cal_v1';
+const DEFAULT_HSV_CAL = {
+    red:   { hMin: 345, hMax: 18,  sMin: 35, vMin: 18 },
+    green: { hMin: 75,  hMax: 165, sMin: 30, vMin: 18 },
+    blue:  { hMin: 180, hMax: 255, sMin: 30, vMin: 18 }
+};
+
+function loadHsvCalibration() {
+    try {
+        const raw = localStorage.getItem(HSV_CAL_STORAGE_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+                red:   { ...DEFAULT_HSV_CAL.red,   ...(parsed.red || {}) },
+                green: { ...DEFAULT_HSV_CAL.green, ...(parsed.green || {}) },
+                blue:  { ...DEFAULT_HSV_CAL.blue,  ...(parsed.blue || {}) }
+            };
+        }
+    } catch (_) {}
+    return {
+        red:   { ...DEFAULT_HSV_CAL.red },
+        green: { ...DEFAULT_HSV_CAL.green },
+        blue:  { ...DEFAULT_HSV_CAL.blue }
+    };
+}
+
+let hsvCalibration = loadHsvCalibration();
+let activeHsvCalColor = 'red';
+let hsvPipetteArmed = false;
+
+function saveHsvCalibration() {
+    try {
+        localStorage.setItem(HSV_CAL_STORAGE_KEY, JSON.stringify(hsvCalibration));
+    } catch (_) {}
+}
+
+function matchHsvHue(h, hMin, hMax) {
+    return (hMin <= hMax) ? (h >= hMin && h <= hMax) : (h >= hMin || h <= hMax);
+}
 
 // Facteur de filtrage moyenne mobile exponentielle (EMA) : 0.35 = réactif et fluide
 const EMA_ALPHA = 0.35;
@@ -2408,16 +2454,20 @@ function analyzeFrame(mediaElement) {
                 const cellIdx = rowIdx + Math.floor(x / curCell);
                 if (cellIdx >= GRID_TOTAL) continue;
 
-                // 🔴 ROUGE (Canette Rouge 33 cL) : Teinte dans les extrémités du cercle chromatique
-                if ((h >= 345 || h <= 18) && s >= 0.35 && v >= 0.18) {
+                const rc = hsvCalibration.red;
+                const gc = hsvCalibration.green;
+                const bc = hsvCalibration.blue;
+
+                // 🔴 ROUGE (Canette Rouge 33 cL)
+                if (matchHsvHue(h, rc.hMin, rc.hMax) && s >= (rc.sMin / 100) && v >= (rc.vMin / 100)) {
                     staticGridRed[cellIdx]++;
                 }
-                // 🟢 VERT (Canette Verte 33 cL) : Teinte 75° à 165°
-                else if (h >= 75 && h <= 165 && s >= 0.30 && v >= 0.18) {
+                // 🟢 VERT (Canette Verte 33 cL)
+                else if (matchHsvHue(h, gc.hMin, gc.hMax) && s >= (gc.sMin / 100) && v >= (gc.vMin / 100)) {
                     staticGridGreen[cellIdx]++;
                 }
-                // 🔵 BLEU (Canette Bleue 33 cL) : Teinte 180° à 255°
-                else if (h >= 180 && h <= 255 && s >= 0.30 && v >= 0.18) {
+                // 🔵 BLEU (Canette Bleue 33 cL)
+                else if (matchHsvHue(h, bc.hMin, bc.hMax) && s >= (bc.sMin / 100) && v >= (bc.vMin / 100)) {
                     staticGridBlue[cellIdx]++;
                 }
             }
@@ -2768,13 +2818,43 @@ async function processAutoTrackStep() {
     }
 
     const now = Date.now();
+    if (visionState.waitingForStm32Relay) {
+        if (now - visionState.relayStartedAt > 35000) {
+            visionState.waitingForStm32Relay = false;
+            logMessage('HAL-95', '⚠️ Timeout attente VISION,READY (35s) -> reprise traque HSV.', 'error-msg');
+        } else {
+            if (elements.asservStatus) {
+                elements.asservStatus.textContent = '🤖 RELAIS STM32 : SAISIE & LIVRAISON EN COURS (ATTENTE VISION,READY)...';
+            }
+            return;
+        }
+    }
+
     const target = visionState.primaryTarget;
     const minTof = Math.min(sensorState.distLeft, sensorState.distRight);
     const hasCentralPresence = (sensorState.proximity >= 10);
-    // Les 2 ToFs sont inclinés vers l'extérieur de 20° (cône aveugle central de 15°).
-    // Une canette centrée devant le robot n'est donc PAS vue par les ToF, mais captée par l'APDS-9960.
     const isCentralDeadZone = (hasCentralPresence && minTof > 130);
     const isContact = sensorState.contact || (sensorState.proximity >= 22) || (minTof <= 75 && hasCentralPresence);
+
+    // -------------------------------------------------------------------------
+    // RELAIS AUTONOME STM32 (Option A) : Saisie + APDS9960 + Livraison au peigne
+    // -------------------------------------------------------------------------
+    const isCenterClose = (sensorState.distCenter > 0 && sensorState.distCenter <= 220);
+    const readyForStm32Relay = target && Math.abs(target.ex) <= 0.22 &&
+        (isCenterClose || isContact || sensorState.proximity >= 15 || target.distance <= 0.16);
+
+    if (readyForStm32Relay) {
+        await sendMotorDirect(0, 0, true);
+        visionState.waitingForStm32Relay = true;
+        visionState.relayStartedAt = now;
+        isScanning360 = false;
+        await sendCommand('VISION,GRAB');
+        logMessage('HAL-95', `🎯 Cible verrouillée (${target.colorName}) -> Relais STM32 (VISION,GRAB) pour saisie & livraison !`, 'hal-quote');
+        if (elements.asservStatus) {
+            elements.asservStatus.textContent = `🤖 RELAIS STM32 (VISION,GRAB) : SAISIE & LIVRAISON ${target.colorName}...`;
+        }
+        return;
+    }
 
     // -------------------------------------------------------------------------
     // SÉCURITÉ OBSTACLE / PIÈGE (RÈGLE ÉVITER)
@@ -3483,6 +3563,20 @@ if (elements.mbtnStarWars) {
         logMessage('SON', 'Mobile : Marche Impériale (Star Wars)');
     });
 }
+const mbtnVictory = document.getElementById('mbtnVictory');
+if (mbtnVictory) {
+    mbtnVictory.addEventListener('click', () => {
+        sendCommand('JINGLE');
+        logMessage('SON', 'Mobile : Jingle de victoire');
+    });
+}
+const mbtnXmas = document.getElementById('mbtnXmas');
+if (mbtnXmas) {
+    mbtnXmas.addEventListener('click', () => {
+        sendCommand('BUZZ,XMAS');
+        logMessage('SON', 'Mobile : We Wish You a Merry Christmas');
+    });
+}
 if (elements.mbtnBeep) {
     elements.mbtnBeep.addEventListener('click', () => {
         sendCommand('BEEP');
@@ -3734,6 +3828,15 @@ function parseArenaTelemetry(line) {
             if (elements.inputFieldWidth) elements.inputFieldWidth.value = String(wMm);
             if (arenaState.activeTab === 'arena') drawArena();
         }
+        return true;
+    }
+
+    // 1c. VISION,READY (fin de saisie/livraison autonome STM32 -> reprise traque PC)
+    if (/\bVISION,\s*READY\b/i.test(trimmed)) {
+        visionState.waitingForStm32Relay = false;
+        lastTargetSeenTime = Date.now();
+        isScanning360 = false;
+        logMessage('HAL-95', '✅ VISION,READY reçu : Livraison terminée, reprise de la traque HSV !', 'hal-quote');
         return true;
     }
 
@@ -4415,3 +4518,130 @@ window.addEventListener('resize', () => {
 window.addEventListener('beforeunload', () => {
     disconnect();
 });
+
+// ==========================================================================
+// CALIBRATION HSV (PIPETTE SUR VIDÉO + CURSEURS SAUVEGARDÉS)
+// ==========================================================================
+(function initHsvCalibrationUI() {
+    const pills = document.querySelectorAll('.hsv-color-pill');
+    const btnPipette = document.getElementById('btnHsvPipette');
+    const btnReset = document.getElementById('btnHsvReset');
+    const rngHMin = document.getElementById('rngHsvHMin');
+    const rngHMax = document.getElementById('rngHsvHMax');
+    const rngSMin = document.getElementById('rngHsvSMin');
+    const rngVMin = document.getElementById('rngHsvVMin');
+    const valHMin = document.getElementById('valHsvHMin');
+    const valHMax = document.getElementById('valHsvHMax');
+    const valSMin = document.getElementById('valHsvSMin');
+    const valVMin = document.getElementById('valHsvVMin');
+
+    if (!rngHMin || !rngHMax || !rngSMin || !rngVMin) return;
+
+    const syncSliders = () => {
+        const cfg = hsvCalibration[activeHsvCalColor];
+        rngHMin.value = cfg.hMin;
+        rngHMax.value = cfg.hMax;
+        rngSMin.value = cfg.sMin;
+        rngVMin.value = cfg.vMin;
+        if (valHMin) valHMin.textContent = `${cfg.hMin}°`;
+        if (valHMax) valHMax.textContent = `${cfg.hMax}°`;
+        if (valSMin) valSMin.textContent = `${cfg.sMin}%`;
+        if (valVMin) valVMin.textContent = `${cfg.vMin}%`;
+    };
+
+    const setPipetteArmed = (armed) => {
+        hsvPipetteArmed = armed;
+        if (btnPipette) btnPipette.classList.toggle('active', armed);
+        if (elements.visionOverlay) elements.visionOverlay.classList.toggle('pipette-active', armed);
+    };
+
+    pills.forEach((pill) => {
+        pill.addEventListener('click', () => {
+            pills.forEach((p) => p.classList.remove('active'));
+            pill.classList.add('active');
+            activeHsvCalColor = pill.dataset.hsvColor || 'red';
+            syncSliders();
+        });
+    });
+
+    const onSliderChange = () => {
+        const cfg = hsvCalibration[activeHsvCalColor];
+        cfg.hMin = parseInt(rngHMin.value, 10);
+        cfg.hMax = parseInt(rngHMax.value, 10);
+        cfg.sMin = parseInt(rngSMin.value, 10);
+        cfg.vMin = parseInt(rngVMin.value, 10);
+        syncSliders();
+        saveHsvCalibration();
+    };
+
+    [rngHMin, rngHMax, rngSMin, rngVMin].forEach((rng) => {
+        rng.addEventListener('input', onSliderChange);
+    });
+
+    if (btnPipette) {
+        btnPipette.addEventListener('click', () => {
+            setPipetteArmed(!hsvPipetteArmed);
+            if (hsvPipetteArmed) {
+                logMessage('SYS', `🎯 Pipette HSV prête (${activeHsvCalColor.toUpperCase()}) : cliquez sur la canette dans la vidéo.`);
+            }
+        });
+    }
+
+    if (btnReset) {
+        btnReset.addEventListener('click', () => {
+            hsvCalibration = {
+                red:   { ...DEFAULT_HSV_CAL.red },
+                green: { ...DEFAULT_HSV_CAL.green },
+                blue:  { ...DEFAULT_HSV_CAL.blue }
+            };
+            saveHsvCalibration();
+            syncSliders();
+            setPipetteArmed(false);
+            logMessage('SYS', '↺ Seuils HSV réinitialisés aux valeurs par défaut.');
+        });
+    }
+
+    if (elements.visionOverlay) {
+        elements.visionOverlay.addEventListener('click', (e) => {
+            if (!hsvPipetteArmed) return;
+            const rect = elements.visionOverlay.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+
+            const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+            const px = Math.min(perfSettings.width - 1, Math.max(0, Math.round(nx * perfSettings.width)));
+            const py = Math.min(perfSettings.height - 1, Math.max(0, Math.round(ny * perfSettings.height)));
+
+            try {
+                const x0 = Math.max(0, px - 2);
+                const y0 = Math.max(0, py - 2);
+                const w = Math.min(perfSettings.width - x0, 5);
+                const h = Math.min(perfSettings.height - y0, 5);
+                const patch = visionOffCtx.getImageData(x0, y0, w, h).data;
+                let rSum = 0, gSum = 0, bSum = 0, count = 0;
+                for (let i = 0; i < patch.length; i += 4) {
+                    rSum += patch[i];
+                    gSum += patch[i + 1];
+                    bSum += patch[i + 2];
+                    count++;
+                }
+                if (count > 0) {
+                    const [hue, sat, val] = rgbToHsvFast(rSum / count, gSum / count, bSum / count);
+                    const cfg = hsvCalibration[activeHsvCalColor];
+                    cfg.hMin = (Math.round(hue) - 18 + 360) % 360;
+                    cfg.hMax = (Math.round(hue) + 18) % 360;
+                    cfg.sMin = Math.max(15, Math.min(85, Math.round(sat * 100) - 25));
+                    cfg.vMin = Math.max(10, Math.min(80, Math.round(val * 100) - 25));
+                    saveHsvCalibration();
+                    syncSliders();
+                    logMessage('SYS', `🎯 Pipette HSV (${activeHsvCalColor.toUpperCase()}) : H=[${cfg.hMin}°..${cfg.hMax}°], S>=${cfg.sMin}%, V>=${cfg.vMin}%`);
+                }
+            } catch (_) {
+                logMessage('ERR', 'Impossible de lire le pixel vidéo (flux inactif ou bloqué CORS).', 'error-msg');
+            }
+            setPipetteArmed(false);
+        });
+    }
+
+    syncSliders();
+})();
