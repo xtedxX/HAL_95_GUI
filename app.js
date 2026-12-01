@@ -2595,7 +2595,9 @@ function analyzeFrame(mediaElement) {
                 const ratio = pxHeight / pxWidth;
 
                 const validHeight = (cellHeight >= 3) || (cellHeight >= 2 && ratio >= 1.2);
-                if (validHeight && blob.totalPixels >= 24 && ratio >= 0.75 && ratio <= 4.6) {
+                const bottomNormY = ((blob.maxR + 1) * curCell) / curH;
+                const isInsideArena = (bottomNormY >= 0.26);
+                if (isInsideArena && validHeight && blob.totalPixels >= 24 && ratio >= 0.75 && ratio <= 4.6) {
                     const centerX = (blob.minC * curCell + (blob.maxC + 1) * curCell) / 2;
                     const centerY = (blob.minR * curCell + (blob.maxR + 1) * curCell) / 2;
 
