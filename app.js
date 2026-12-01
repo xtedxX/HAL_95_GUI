@@ -2176,7 +2176,7 @@ if (elements.btnArenaFullscreen && elements.arenaCanvasContainer) {
 let espCamBaseUrl = 'http://192.168.4.1';
 let espCamStreamUrl = 'http://192.168.4.1:81/stream';
 if (window.location.protocol === 'https:' && isPhoneMode()) {
-    espCamBaseUrl = 'https://192.168.4.1';
+    espCamBaseUrl = 'https://192.168.4.1:8443';
     espCamStreamUrl = 'https://192.168.4.1:8443/stream';
 }
 let espCamFlashState = false;
