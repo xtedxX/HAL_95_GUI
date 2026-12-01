@@ -2437,25 +2437,10 @@ function analyzeFrame(mediaElement) {
         const imgData = visionOffCtx.getImageData(0, 0, curW, curH);
         const data = imgData.data;
 
-        // Détection de gel de flux par empreinte de pixels (Fast Pixel Hash)
-        const dLen = data.length;
-        if (dLen >= 1000 && isImg) {
-            const p1 = (data[0] << 16) | (data[1] << 8) | data[2];
-            const p2 = (data[Math.floor(dLen * 0.25)] << 16) | (data[Math.floor(dLen * 0.25) + 1] << 8) | data[Math.floor(dLen * 0.25) + 2];
-            const p3 = (data[Math.floor(dLen * 0.5)] << 16) | (data[Math.floor(dLen * 0.5) + 1] << 8) | data[Math.floor(dLen * 0.5) + 2];
-            const p4 = (data[Math.floor(dLen * 0.75)] << 16) | (data[Math.floor(dLen * 0.75) + 1] << 8) | data[Math.floor(dLen * 0.75) + 2];
-            const currentHash = (p1 ^ (p2 * 31) ^ (p3 * 101) ^ (p4 * 307)) >>> 0;
-
-            if (currentHash === streamWatchdog.lastPixelHash) {
-                streamWatchdog.identicalHashCount++;
-                if (streamWatchdog.identicalHashCount > 25) { // ~2s sans aucun changement de pixel
-                    recoverMjpegStream('Flux vidéo figé (aucune nouvelle image depuis 2s)');
-                }
-            } else {
-                streamWatchdog.lastPixelHash = currentHash;
-                streamWatchdog.identicalHashCount = 0;
-                streamWatchdog.lastActiveTime = Date.now();
-            }
+        // Mise à jour du watchdog dès que l'image est décodée (même si la scène est immobile)
+        if (isImg && mediaElement.naturalWidth > 0) {
+            streamWatchdog.lastActiveTime = Date.now();
+            streamWatchdog.identicalHashCount = 0;
         }
 
         // Remise à zéro des grilles statiques (Ultra-rapide, sans allocation mémoire)
@@ -3212,11 +3197,12 @@ function startVisionSimulationOverlay() {
             return;
         }
 
-        // Watchdog de flux périodique : si le flux est censé tourner mais aucune image n'arrive depuis 2.5s
+        // Watchdog de flux périodique : uniquement si aucune image valide n'est reçue depuis > 5s
         if (!isPhoneMode() && !elements.mjpegFeed.classList.contains('hidden')) {
             const now = Date.now();
-            if (now - streamWatchdog.lastActiveTime > 2600 && !streamWatchdog.isReconnecting) {
-                recoverMjpegStream('Absence de trame vidéo depuis > 2.5s');
+            if (elements.mjpegFeed.naturalWidth === 0 &&
+                now - streamWatchdog.lastActiveTime > 5000 && !streamWatchdog.isReconnecting) {
+                recoverMjpegStream('Absence de trame vidéo depuis > 5s');
             }
         }
 
