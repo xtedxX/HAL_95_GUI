@@ -3175,7 +3175,7 @@ function startVisionSimulationOverlay() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         // 1. Analyse d'image cadencée avec régulation adaptative anti-saturation PC
-        if (perfNow - lastAnalysisTime >= perfSettings.intervalMs) {
+        if (!isPhoneMode() && perfNow - lastAnalysisTime >= perfSettings.intervalMs) {
             const t0 = performance.now();
             const activeMedia = !elements.mjpegFeed.classList.contains('hidden') ? elements.mjpegFeed : elements.videoFeed;
             const cans = analyzeFrame(activeMedia);
