@@ -153,11 +153,9 @@ const elements = {
     mstatTof: document.getElementById('mstatTof'),
     mstatCan: document.getElementById('mstatCan'),
     mstatGrip: document.getElementById('mstatGrip'),
-    dpadUp: document.getElementById('dpadUp'),
-    dpadDown: document.getElementById('dpadDown'),
-    dpadLeft: document.getElementById('dpadLeft'),
-    dpadRight: document.getElementById('dpadRight'),
-    dpadStop: document.getElementById('dpadStop'),
+    joystickRing: document.getElementById('joystickRing'),
+    joystickKnob: document.getElementById('joystickKnob'),
+    joystickReadout: document.getElementById('joystickReadout'),
     mbtnGripClose: document.getElementById('mbtnGripClose'),
     mbtnGripOpen: document.getElementById('mbtnGripOpen'),
     mbtnGripRelax: document.getElementById('mbtnGripRelax'),
@@ -3565,82 +3563,145 @@ if (elements.btnToggleMobileView) {
     });
 }
 
-// 3. D-Pad Tactile Virtuel avec Dead-Man Switch + garde anti-swipe (110 ms / 10 px)
-function setupDpadButton(btn, dir) {
-    if (!btn) return;
+// 3. Joystick Tactile 360° (Mixage différentiel proportionnel + Dead-Man Switch)
+function setupVirtualJoystick() {
+    const ring = elements.joystickRing;
+    const knob = elements.joystickKnob;
+    const readout = elements.joystickReadout;
+    if (!ring || !knob) return;
 
-    let holdTimer = null;
-    let isPressed = false;
-    let startX = 0;
-    let startY = 0;
     let activePointerId = null;
+    let joyTimer = null;
+    let joyVg = 0;
+    let joyVd = 0;
 
-    const cancelHold = () => {
-        if (holdTimer !== null) {
-            clearTimeout(holdTimer);
-            holdTimer = null;
+    const DEADZONE = 0.12;
+
+    const stopJoystick = () => {
+        if (joyTimer !== null) {
+            clearInterval(joyTimer);
+            joyTimer = null;
         }
-    };
-
-    const startAction = (e) => {
-        if (dir === 'stop') {
-            e.preventDefault();
-            btn.classList.add('active');
-            driveKeys.up = driveKeys.down = driveKeys.left = driveKeys.right = false;
-            stopMotorsEmergency();
-            return;
-        }
-
-        cancelHold();
-        isPressed = false;
-        activePointerId = e.pointerId;
-        startX = e.clientX;
-        startY = e.clientY;
-
-        holdTimer = setTimeout(() => {
-            holdTimer = null;
-            isPressed = true;
-            btn.classList.add('active');
-            driveKeys[dir] = true;
-            updateManualDrive();
-        }, 110);
-    };
-
-    const moveAction = (e) => {
-        if (e.pointerId !== activePointerId) return;
-        if (!isPressed && holdTimer !== null) {
-            if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
-                cancelHold();
-                activePointerId = null;
+        activePointerId = null;
+        joyVg = 0;
+        joyVd = 0;
+        ring.classList.remove('active');
+        knob.style.transform = 'translate3d(0px, 0px, 0)';
+        if (readout) readout.textContent = 'STOP';
+        if (state.manualDriving) {
+            state.manualDriving = false;
+            sendMotorDirect(0, 0, true);
+            if (elements.asservStatus) {
+                elements.asservStatus.textContent = 'STANDBY (JOYSTICK RELÂCHÉ - MOTEURS STOPPÉS)';
             }
         }
     };
 
-    const stopAction = (e) => {
-        if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
-        cancelHold();
-        activePointerId = null;
-        btn.classList.remove('active');
-        if (dir !== 'stop' && isPressed) {
-            isPressed = false;
-            driveKeys[dir] = false;
-            updateManualDrive();
+    const updateFromPointer = (clientX, clientY) => {
+        const rect = ring.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxRadius = Math.max(20, (rect.width - knob.offsetWidth) / 2);
+
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxRadius) {
+            const scale = maxRadius / dist;
+            dx *= scale;
+            dy *= scale;
         }
-        isPressed = false;
+
+        knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+
+        const nx = dx / maxRadius;   // -1 (gauche) .. +1 (droite)
+        const ny = -dy / maxRadius;  // -1 (recul)  .. +1 (avance)
+        const mag = Math.min(1, Math.hypot(nx, ny));
+
+        if (mag < DEADZONE) {
+            joyVg = 0;
+            joyVd = 0;
+            if (readout) readout.textContent = 'STOP';
+            if (state.manualDriving) {
+                state.manualDriving = false;
+                sendMotorDirect(0, 0, true);
+            }
+            return;
+        }
+
+        // Débrayage immédiat si une traque auto était active
+        if (state.autoTracking || visionState.waitingForStm32Relay) {
+            const wasRelay = visionState.waitingForStm32Relay;
+            state.autoTracking = false;
+            visionState.waitingForStm32Relay = false;
+            isScanning360 = false;
+            updateAutoTrackUI();
+            sendCommand('STREAM,OFF');
+            if (wasRelay) sendCommand('MOTOR,STOP');
+            logMessage('HAL-95', '[PILOTAGE] Reprise en main Joystick 360° (Traque auto interrompue).', 'hal-quote');
+        }
+
+        // Rééchelonner la magnitude hors zone morte [0..1] et mixer en différentiel
+        const scaledMag = (mag - DEADZONE) / (1 - DEADZONE);
+        const ux = (nx / mag) * scaledMag;
+        const uy = (ny / mag) * scaledMag;
+
+        let left = uy + ux;
+        let right = uy - ux;
+        const maxSide = Math.max(1, Math.abs(left), Math.abs(right));
+        left /= maxSide;
+        right /= maxSide;
+
+        const pwr = motorPowerPct;
+        joyVg = Math.round(left * pwr);
+        joyVd = Math.round(right * pwr);
+
+        state.manualDriving = (joyVg !== 0 || joyVd !== 0);
+        sendMotorDirect(joyVg, joyVd);
+
+        if (readout) readout.textContent = `G:${joyVg}% D:${joyVd}%`;
+        if (elements.asservStatus) {
+            elements.asservStatus.textContent = `MANUEL (JOYSTICK 360°) : Vg:${joyVg}% | Vd:${joyVd}%`;
+        }
     };
 
-    btn.addEventListener('pointerdown', startAction);
-    btn.addEventListener('pointermove', moveAction);
-    btn.addEventListener('pointerup', stopAction);
-    btn.addEventListener('pointercancel', stopAction);
-    btn.addEventListener('pointerleave', stopAction);
+    ring.addEventListener('pointerdown', (e) => {
+        if (activePointerId !== null) return;
+        e.preventDefault();
+        activePointerId = e.pointerId;
+        try { ring.setPointerCapture(e.pointerId); } catch (_) {}
+        ring.classList.add('active');
+        updateFromPointer(e.clientX, e.clientY);
+
+        if (joyTimer === null) {
+            joyTimer = setInterval(() => {
+                if (activePointerId !== null && state.manualDriving) {
+                    sendMotorDirect(joyVg, joyVd);
+                }
+            }, 75); // Keepalive 75 ms vis-à-vis du watchdog 500 ms STM32
+        }
+    });
+
+    ring.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== activePointerId) return;
+        e.preventDefault();
+        updateFromPointer(e.clientX, e.clientY);
+    });
+
+    const onRelease = (e) => {
+        if (e.pointerId !== activePointerId) return;
+        try { ring.releasePointerCapture(e.pointerId); } catch (_) {}
+        stopJoystick();
+    };
+
+    ring.addEventListener('pointerup', onRelease);
+    ring.addEventListener('pointercancel', onRelease);
+    window.addEventListener('blur', () => {
+        if (activePointerId !== null) stopJoystick();
+    });
 }
 
-setupDpadButton(elements.dpadUp, 'up');
-setupDpadButton(elements.dpadDown, 'down');
-setupDpadButton(elements.dpadLeft, 'left');
-setupDpadButton(elements.dpadRight, 'right');
-setupDpadButton(elements.dpadStop, 'stop');
+setupVirtualJoystick();
 
 // 4. Boutons Pince Tactiles Mobiles
 if (elements.mbtnGripClose) {
