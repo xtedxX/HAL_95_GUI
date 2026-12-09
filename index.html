@@ -83,6 +83,11 @@
                     MODE: EN ATTENTE
                 </div>
 
+                <!-- Témoin Watchdog Matériel IWDG -->
+                <button type="button" class="wdt-indicator-pill" id="wdtIndicator"
+                    title="Watchdog IWDG : fonctionnement normal (aucun redémarrage forcé)"
+                    aria-label="Statut Watchdog IWDG : normal">🐕</button>
+
                 <!-- Jauge de batterie robot HAL 95 (Discovery One) -->
                 <div class="battery-pill hal-battery-pill" id="batteryWidget"
                     title="Niveau de batterie du robot HAL 95">
@@ -901,6 +906,12 @@
                     <div class="mstat-item">
                         <span class="mstat-label">PINCE</span>
                         <span class="mstat-val" id="mstatGrip">90°</span>
+                    </div>
+                    <div class="mstat-item">
+                        <span class="mstat-label">WDT</span>
+                        <button type="button" class="mstat-wdt-btn" id="mWdtIndicator"
+                            title="Watchdog IWDG : fonctionnement normal"
+                            aria-label="Statut Watchdog IWDG : normal">🐕</button>
                     </div>
                 </div>
 

@@ -31,6 +31,8 @@ const state = {
 const elements = {
     statusDot: document.getElementById('statusDot'),
     statusText: document.getElementById('statusText'),
+    wdtIndicator: document.getElementById('wdtIndicator'),
+    mWdtIndicator: document.getElementById('mWdtIndicator'),
     btnConnectBle: document.getElementById('btnConnectBle'),
     btnConnectSerial: document.getElementById('btnConnectSerial'),
     btnToggleVision: document.getElementById('btnToggleVision'),
@@ -245,6 +247,37 @@ function updateBrakingStatus(isBraking) {
         elements.tagBrakeStatus.textContent = isBraking ? '🛑 FREIN: ACTIF' : '🛑 FREIN: OFF';
     }
 }
+
+let watchdogTriggered = false;
+
+function setWatchdogTriggered(triggered) {
+    watchdogTriggered = !!triggered;
+    const title = watchdogTriggered
+        ? 'ALERTE Watchdog IWDG : le STM32 a redémarré après un freeze ! (Cliquez pour acquitter)'
+        : 'Watchdog IWDG : fonctionnement normal (aucun redémarrage forcé)';
+    const aria = watchdogTriggered
+        ? 'Statut Watchdog IWDG : redémarrage détecté'
+        : 'Statut Watchdog IWDG : normal';
+
+    [elements.wdtIndicator, elements.mWdtIndicator].forEach(el => {
+        if (!el) return;
+        el.classList.toggle('is-triggered', watchdogTriggered);
+        el.title = title;
+        el.setAttribute('aria-label', aria);
+    });
+}
+
+[elements.wdtIndicator, elements.mWdtIndicator].forEach(el => {
+    if (!el) return;
+    el.addEventListener('click', () => {
+        if (watchdogTriggered) {
+            setWatchdogTriggered(false);
+            logMessage('HAL-95', '🐕 Témoin Watchdog IWDG acquitté.', 'system');
+        } else {
+            logMessage('HAL-95', '🐕 Watchdog IWDG : fonctionnement normal (aucun freeze détecté).', 'system');
+        }
+    });
+});
 
 function parseBatteryAndStatusFrame(text) {
     if (!text) return;
@@ -651,6 +684,12 @@ function processIncomingSensorTelemetry(text) {
             elements.asservStatus.textContent = '⚠️ TERRAIN VIDE CERTIFIÉ : 0 CANETTE DÉTECTÉE (STANDBY ORANGE)';
         }
         logMessage('HAL-95', '⚠️ Rapport STM32 : Terrain certifié propre / aucune canette sur le terrain. Robot en veille.', 'hal-quote');
+    }
+
+    // 4. Détection redémarrage Watchdog IWDG (freeze CPU / FreeRTOS)
+    if (text.includes('SYS,WDT_RESET')) {
+        setWatchdogTriggered(true);
+        logMessage('HAL-95', '🐕 [WATCHDOG IWDG] Le STM32 a redémarré automatiquement suite à un freeze !', 'error');
     }
 }
 
