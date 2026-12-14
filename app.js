@@ -2227,7 +2227,7 @@ let espCamBaseUrl = 'http://hal95-cam.local';
 let espCamStreamUrl = 'http://hal95-cam.local/stream';
 if (window.location.protocol === 'https:' && isPhoneMode()) {
     espCamBaseUrl = 'https://hal95-cam.local:8443';
-    espCamStreamUrl = 'https://hal95-cam.local:8443/capture';
+    espCamStreamUrl = 'https://hal95-cam.local:8443/stream';
 }
 try {
     const savedCamUrl = localStorage.getItem(CAM_URL_STORAGE_KEY);
@@ -2729,44 +2729,91 @@ function stopPhoneCaptureLoop() {
     }
 }
 
-function startPhoneCaptureLoop(captureBaseUrl) {
+function startPhoneCaptureLoop(streamUrl) {
     stopPhoneCaptureLoop();
     phoneCaptureActive = true;
-    const loadNext = async () => {
+
+    const runStream = async () => {
         if (!phoneCaptureActive || !state.webcamActive || !elements.mjpegFeed ||
             elements.mjpegFeed.classList.contains('hidden')) {
             return;
         }
         const controller = new AbortController();
         phoneCaptureAbort = controller;
-        const timeoutId = setTimeout(() => controller.abort(), 1800);
+
         try {
-            const resp = await fetch(captureBaseUrl, {
+            const resp = await fetch(streamUrl, {
                 mode: 'cors',
                 cache: 'no-store',
                 signal: controller.signal
             });
-            clearTimeout(timeoutId);
-            if (!phoneCaptureActive) return;
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            const blob = await resp.blob();
-            if (!phoneCaptureActive) return;
-            const nextUrl = URL.createObjectURL(blob);
-            const prevUrl = phoneObjectUrl;
-            phoneObjectUrl = nextUrl;
-            elements.mjpegFeed.onload = () => {
-                if (prevUrl) URL.revokeObjectURL(prevUrl);
-            };
-            elements.mjpegFeed.src = nextUrl;
-            streamWatchdog.lastActiveTime = Date.now();
-            phoneCaptureTimer = setTimeout(loadNext, 60);
+            if (!resp.ok || !resp.body) {
+                throw new Error(`Stream unavailable (${resp.status})`);
+            }
+
+            const reader = resp.body.getReader();
+            let buf = new Uint8Array(0);
+            const MAX_BUF = 262144;
+
+            while (phoneCaptureActive && state.webcamActive) {
+                const { value, done } = await reader.read();
+                if (done || !value) break;
+
+                const merged = new Uint8Array(buf.length + value.length);
+                merged.set(buf);
+                merged.set(value, buf.length);
+                buf = merged.length > MAX_BUF ? merged.slice(merged.length - MAX_BUF) : merged;
+
+                // Extraction des trames JPEG complètes (SOI 0xFF 0xD8 ... EOI 0xFF 0xD9)
+                while (true) {
+                    let soi = -1;
+                    for (let i = 0; i < buf.length - 1; i++) {
+                        if (buf[i] === 0xFF && buf[i + 1] === 0xD8) {
+                            soi = i;
+                            break;
+                        }
+                    }
+                    if (soi === -1) {
+                        buf = buf.slice(Math.max(0, buf.length - 1));
+                        break;
+                    }
+
+                    let eoi = -1;
+                    for (let i = soi + 2; i < buf.length - 1; i++) {
+                        if (buf[i] === 0xFF && buf[i + 1] === 0xD9) {
+                            eoi = i + 2;
+                            break;
+                        }
+                    }
+                    if (eoi === -1) {
+                        if (soi > 0) buf = buf.slice(soi);
+                        break;
+                    }
+
+                    const jpegBytes = buf.slice(soi, eoi);
+                    buf = buf.slice(eoi);
+
+                    const blob = new Blob([jpegBytes], { type: 'image/jpeg' });
+                    const nextUrl = URL.createObjectURL(blob);
+                    const prevUrl = phoneObjectUrl;
+                    phoneObjectUrl = nextUrl;
+                    elements.mjpegFeed.onload = () => {
+                        if (prevUrl) URL.revokeObjectURL(prevUrl);
+                    };
+                    elements.mjpegFeed.src = nextUrl;
+                    streamWatchdog.lastActiveTime = Date.now();
+                }
+            }
         } catch (_) {
-            clearTimeout(timeoutId);
-            if (!phoneCaptureActive) return;
-            phoneCaptureTimer = setTimeout(loadNext, 250);
+            // Reconnexion automatique ci-dessous
+        }
+
+        if (phoneCaptureActive && state.webcamActive) {
+            phoneCaptureTimer = setTimeout(runStream, 400);
         }
     };
-    loadNext();
+
+    runStream();
 }
 
 // Arrêt du flux vidéo et retour à la mire de veille HAL 9000
@@ -2868,7 +2915,7 @@ if (elements.btnToggleFlash) {
 if (elements.btnConnectEspCam) {
     elements.btnConnectEspCam.addEventListener('click', () => {
         const defaultUrl = (window.location.protocol === 'https:' && isPhoneMode())
-            ? 'https://hal95-cam.local:8443/capture'
+            ? 'https://hal95-cam.local:8443/stream'
             : 'http://hal95-cam.local/stream';
         const inputUrl = prompt("Adresse IP / URL du flux ESP32-CAM :", espCamStreamUrl || defaultUrl);
 
@@ -2906,8 +2953,8 @@ if (elements.btnConnectEspCam) {
 
         if (isPhoneMode() && streamUrl.startsWith('https://')) {
             elements.mjpegFeed.removeAttribute('crossOrigin');
-            const captureUrl = streamUrl.replace(/\/stream(\?.*)?$/i, '/capture');
-            startPhoneCaptureLoop(captureUrl);
+            const mjpegUrl = streamUrl.replace(/\/capture(\?.*)?$/i, '/stream');
+            startPhoneCaptureLoop(mjpegUrl);
         } else {
             stopPhoneCaptureLoop();
             if (!isPhoneMode()) {
