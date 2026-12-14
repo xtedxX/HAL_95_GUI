@@ -2710,7 +2710,8 @@ function analyzeFrame(mediaElement) {
 
 let phoneCaptureActive = false;
 let phoneCaptureTimer = null;
-let phoneCaptureStallTimer = null;
+let phoneCaptureAbort = null;
+let phoneObjectUrl = null;
 
 function stopPhoneCaptureLoop() {
     phoneCaptureActive = false;
@@ -2718,50 +2719,53 @@ function stopPhoneCaptureLoop() {
         clearTimeout(phoneCaptureTimer);
         phoneCaptureTimer = null;
     }
-    if (phoneCaptureStallTimer) {
-        clearTimeout(phoneCaptureStallTimer);
-        phoneCaptureStallTimer = null;
+    if (phoneCaptureAbort) {
+        phoneCaptureAbort.abort();
+        phoneCaptureAbort = null;
+    }
+    if (phoneObjectUrl) {
+        URL.revokeObjectURL(phoneObjectUrl);
+        phoneObjectUrl = null;
     }
 }
 
 function startPhoneCaptureLoop(captureBaseUrl) {
     stopPhoneCaptureLoop();
     phoneCaptureActive = true;
-    const loadNext = () => {
+    const loadNext = async () => {
         if (!phoneCaptureActive || !state.webcamActive || !elements.mjpegFeed ||
             elements.mjpegFeed.classList.contains('hidden')) {
             return;
         }
-        if (phoneCaptureStallTimer) {
-            clearTimeout(phoneCaptureStallTimer);
-        }
-        phoneCaptureStallTimer = setTimeout(() => {
-            if (phoneCaptureActive) {
-                loadNext();
-            }
-        }, 1500);
-        const sep = captureBaseUrl.includes('?') ? '&' : '?';
-        elements.mjpegFeed.src = `${captureBaseUrl}${sep}_t=${Date.now()}`;
-    };
-    if (elements.mjpegFeed) {
-        elements.mjpegFeed.onload = () => {
+        const controller = new AbortController();
+        phoneCaptureAbort = controller;
+        const timeoutId = setTimeout(() => controller.abort(), 1800);
+        try {
+            const resp = await fetch(captureBaseUrl, {
+                mode: 'cors',
+                cache: 'no-store',
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
             if (!phoneCaptureActive) return;
-            if (phoneCaptureStallTimer) {
-                clearTimeout(phoneCaptureStallTimer);
-                phoneCaptureStallTimer = null;
-            }
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const blob = await resp.blob();
+            if (!phoneCaptureActive) return;
+            const nextUrl = URL.createObjectURL(blob);
+            const prevUrl = phoneObjectUrl;
+            phoneObjectUrl = nextUrl;
+            elements.mjpegFeed.onload = () => {
+                if (prevUrl) URL.revokeObjectURL(prevUrl);
+            };
+            elements.mjpegFeed.src = nextUrl;
             streamWatchdog.lastActiveTime = Date.now();
-            phoneCaptureTimer = setTimeout(loadNext, 80);
-        };
-        elements.mjpegFeed.onerror = () => {
+            phoneCaptureTimer = setTimeout(loadNext, 60);
+        } catch (_) {
+            clearTimeout(timeoutId);
             if (!phoneCaptureActive) return;
-            if (phoneCaptureStallTimer) {
-                clearTimeout(phoneCaptureStallTimer);
-                phoneCaptureStallTimer = null;
-            }
             phoneCaptureTimer = setTimeout(loadNext, 250);
-        };
-    }
+        }
+    };
     loadNext();
 }
 
