@@ -2222,12 +2222,23 @@ if (elements.btnArenaFullscreen && elements.arenaCanvasContainer) {
 //    - Asservissement différentiel STM32 10 Hz (Étape 2.2)
 // ==========================================================================
 
-let espCamBaseUrl = 'http://192.168.4.1';
-let espCamStreamUrl = 'http://192.168.4.1:81/stream';
+const CAM_URL_STORAGE_KEY = 'hal95_cam_stream_url_v1';
+let espCamBaseUrl = 'http://hal95-cam.local';
+let espCamStreamUrl = 'http://hal95-cam.local/stream';
 if (window.location.protocol === 'https:' && isPhoneMode()) {
-    espCamBaseUrl = 'https://192.168.4.1:8443';
-    espCamStreamUrl = 'https://192.168.4.1:8443/stream';
+    espCamBaseUrl = 'https://hal95-cam.local:8443';
+    espCamStreamUrl = 'https://hal95-cam.local:8443/capture';
 }
+try {
+    const savedCamUrl = localStorage.getItem(CAM_URL_STORAGE_KEY);
+    if (savedCamUrl) {
+        espCamStreamUrl = savedCamUrl;
+        const parsed = new URL(savedCamUrl);
+        espCamBaseUrl = (parsed.protocol === 'https:')
+            ? parsed.origin
+            : `${parsed.protocol}//${parsed.hostname}:80`;
+    }
+} catch (_) {}
 let espCamFlashState = false;
 
 // --------------------------------------------------------------------------
@@ -2269,7 +2280,7 @@ const streamWatchdog = {
     identicalHashCount: 0,
     isReconnecting: false,
     lastReconnectTime: 0,
-    reconnectCooldownMs: 2000,
+    reconnectCooldownMs: 3000,
     recoveryTimer: null
 };
 
@@ -2477,7 +2488,7 @@ function analyzeFrame(mediaElement) {
     if (isVideo && (mediaElement.videoWidth === 0 || mediaElement.readyState < 2)) return [];
     if (isImg && (!mediaElement.complete || mediaElement.naturalWidth === 0)) {
         if (!isPhoneMode() && state.webcamActive && !elements.mjpegFeed.classList.contains('hidden')) {
-            if (Date.now() - streamWatchdog.lastActiveTime > 2000) {
+            if (Date.now() - streamWatchdog.lastActiveTime > 4000) {
                 recoverMjpegStream('Trame d\'image non disponible');
             }
         }
@@ -2740,7 +2751,7 @@ function startPhoneCaptureLoop(captureBaseUrl) {
                 phoneCaptureStallTimer = null;
             }
             streamWatchdog.lastActiveTime = Date.now();
-            requestAnimationFrame(loadNext);
+            phoneCaptureTimer = setTimeout(loadNext, 80);
         };
         elements.mjpegFeed.onerror = () => {
             if (!phoneCaptureActive) return;
@@ -2852,7 +2863,9 @@ if (elements.btnToggleFlash) {
 // Connexion au flux direct de l'ESP32-CAM (Point d'Accès Wi-Fi autonome)
 if (elements.btnConnectEspCam) {
     elements.btnConnectEspCam.addEventListener('click', () => {
-        const defaultUrl = 'http://192.168.4.1:81/stream';
+        const defaultUrl = (window.location.protocol === 'https:' && isPhoneMode())
+            ? 'https://hal95-cam.local:8443/capture'
+            : 'http://hal95-cam.local/stream';
         const inputUrl = prompt("Adresse IP / URL du flux ESP32-CAM :", espCamStreamUrl || defaultUrl);
 
         // Si l'utilisateur clique sur 'Annuler', ne rien faire et conserver le menu intact
@@ -2864,12 +2877,15 @@ if (elements.btnConnectEspCam) {
 
         espCamStreamUrl = streamUrl;
         try {
+            localStorage.setItem(CAM_URL_STORAGE_KEY, streamUrl);
+        } catch (_) {}
+        try {
             const parsed = new URL(streamUrl);
             espCamBaseUrl = (parsed.protocol === 'https:')
                 ? parsed.origin
                 : `${parsed.protocol}//${parsed.hostname}:80`;
         } catch (_) {
-            espCamBaseUrl = isPhoneMode() ? 'https://192.168.4.1:8443' : 'http://192.168.4.1:80';
+            espCamBaseUrl = isPhoneMode() ? 'https://hal95-cam.local:8443' : 'http://hal95-cam.local:80';
         }
 
         logMessage('SYS', `Tentative de connexion au flux ESP32-CAM (${streamUrl})...`);
