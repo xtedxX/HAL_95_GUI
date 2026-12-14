@@ -2951,10 +2951,9 @@ if (elements.btnConnectEspCam) {
         streamWatchdog.lastActiveTime = Date.now();
         streamWatchdog.identicalHashCount = 0;
 
-        if (isPhoneMode() && streamUrl.startsWith('https://')) {
+        if (isPhoneMode() && streamUrl.startsWith('https://') && /\/capture(\?.*)?$/i.test(streamUrl)) {
             elements.mjpegFeed.removeAttribute('crossOrigin');
-            const mjpegUrl = streamUrl.replace(/\/capture(\?.*)?$/i, '/stream');
-            startPhoneCaptureLoop(mjpegUrl);
+            startPhoneCaptureLoop(streamUrl);
         } else {
             stopPhoneCaptureLoop();
             if (!isPhoneMode()) {
