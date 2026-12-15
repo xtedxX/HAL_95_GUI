@@ -3031,6 +3031,15 @@ function startAutoTrackLoop() {
 async function processAutoTrackStep() {
     if (!state.autoTracking || state.manualDriving) return;
 
+    // En MODE,VISION, la détection HSV et l'envoi des commandes M,left,right / VISION,GRAB
+    // sont exécutés directement sur l'ESP32-CAM via la passerelle C3 (UART).
+    if (state.operatingMode === 'vision') {
+        if (elements.asservStatus) {
+            elements.asservStatus.textContent = '📷 TRAQUE EMBARQUÉE ESP32-CAM ACTIVE (MODE,VISION)';
+        }
+        return;
+    }
+
     if (!state.connected) {
         state.autoTracking = false;
         updateAutoTrackUI();

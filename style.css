@@ -2336,15 +2336,9 @@ body .terminal-restore-fab.visible {
         display: none !important;
     }
 
-    /* PARTIE SUPÉRIEURE (50% HAUTEUR) : LA VIDÉO / LENTILLE */
+    /* Lentille / Vision masquée sur la version téléphone */
     .vision-panel {
-        display: flex !important;
-        flex: 1 1 48% !important;
-        max-height: 48vh !important;
-        min-height: 200px !important;
-        padding: 6px !important;
-        overflow: hidden;
-        border-radius: var(--radius-sm);
+        display: none !important;
     }
 
     .vision-panel .panel-header {
@@ -2489,61 +2483,87 @@ body .terminal-restore-fab.visible {
         font-size: 11px;
     }
 
-    /* PARTIE INFÉRIEURE (50% HAUTEUR) : LE PUPITRE TACTILE */
+    /* PLEIN ÉCRAN RESTANT : LE PUPITRE TACTILE AVEC JOYSTICK CENTRÉ */
     .mobile-controls-panel {
         display: flex !important;
         flex-direction: column;
-        flex: 1 1 52% !important;
-        max-height: 52vh !important;
+        flex: 1 1 auto !important;
+        max-height: none !important;
+        min-height: 0;
         width: 100%;
         max-width: 100%;
-        padding: 6px 8px;
+        padding: 8px 10px max(8px, env(safe-area-inset-bottom, 0px)) 10px;
         border-radius: var(--radius-sm);
         overflow-y: auto;
         overflow-x: hidden;
-        gap: 6px;
+        gap: 8px;
         touch-action: manipulation;
         -webkit-user-select: none;
         user-select: none;
     }
 
     .mobile-deck-layout {
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: safe center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .mobile-left-col {
+        display: flex;
+        flex-direction: column;
+        align-items: safe center;
+        width: 100%;
+        flex: 1 1 auto;
+        gap: 8px;
+        min-height: 0;
+    }
+
+    .mobile-oled-msg-box,
+    .mobile-pwr-box {
+        max-width: 420px;
         width: 100%;
     }
 
     .virtual-joystick {
-        padding: 6px;
-        border-radius: 14px;
+        margin: auto 0;
+        padding: 10px 14px;
+        border-radius: 18px;
     }
 
     .joystick-ring {
-        width: 118px;
-        height: 118px;
+        width: 156px;
+        height: 156px;
     }
 
     .joystick-knob {
-        width: 44px;
-        height: 44px;
+        width: 56px;
+        height: 56px;
     }
 
     .mobile-action-deck {
+        width: 100%;
         min-width: 0;
         gap: 4px;
     }
 
     .mdeck-grid {
-        gap: 4px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 5px;
     }
 
     .mdeck-btn {
-        padding: 5px 3px;
+        padding: 6px 3px;
         min-width: 0;
+        min-height: 44px;
     }
 
     .mdeck-btn .mdeck-icon {
-        font-size: 13px;
+        font-size: 14px;
     }
 
     .mdeck-btn .mdeck-text {
@@ -2568,11 +2588,7 @@ body.mobile-view-active .main-layout {
 }
 
 body.mobile-view-active .vision-panel {
-    display: flex !important;
-    flex: 1 1 48% !important;
-    max-height: 48vh !important;
-    min-height: 200px !important;
-    padding: 6px !important;
+    display: none !important;
 }
 
 body.mobile-view-active .vision-panel .panel-header {
@@ -2654,9 +2670,70 @@ body.mobile-view-active .vision-panel .hal-vision-footer {
 body.mobile-view-active .mobile-controls-panel {
     display: flex !important;
     flex-direction: column;
-    flex: 1 1 52% !important;
-    max-height: 52vh !important;
-    padding: 8px 10px;
+    flex: 1 1 auto !important;
+    max-height: none !important;
+    min-height: 0;
+    padding: 8px 10px max(8px, env(safe-area-inset-bottom, 0px)) 10px;
+}
+
+body.mobile-view-active .mobile-deck-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: safe center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+body.mobile-view-active .mobile-left-col {
+    display: flex;
+    flex-direction: column;
+    align-items: safe center;
+    width: 100%;
+    flex: 1 1 auto;
+    gap: 8px;
+    min-height: 0;
+}
+
+body.mobile-view-active .mobile-oled-msg-box,
+body.mobile-view-active .mobile-pwr-box {
+    max-width: 420px;
+    width: 100%;
+}
+
+body.mobile-view-active .virtual-joystick {
+    margin: auto 0;
+    padding: 10px 14px;
+    border-radius: 18px;
+}
+
+body.mobile-view-active .joystick-ring {
+    width: 156px;
+    height: 156px;
+}
+
+body.mobile-view-active .joystick-knob {
+    width: 56px;
+    height: 56px;
+}
+
+body.mobile-view-active .mobile-action-deck {
+    width: 100%;
+    min-width: 0;
+    gap: 4px;
+}
+
+body.mobile-view-active .mdeck-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+}
+
+body.mobile-view-active .mdeck-btn {
+    padding: 6px 3px;
+    min-width: 0;
+    min-height: 44px;
 }
 
 /* Mini Bandeau Statut Mobile */
