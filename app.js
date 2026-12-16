@@ -33,6 +33,7 @@ const elements = {
     statusText: document.getElementById('statusText'),
     wdtIndicator: document.getElementById('wdtIndicator'),
     mWdtIndicator: document.getElementById('mWdtIndicator'),
+    camWdtIndicator: document.getElementById('camWdtIndicator'),
     btnConnectBle: document.getElementById('btnConnectBle'),
     btnConnectSerial: document.getElementById('btnConnectSerial'),
     btnToggleVision: document.getElementById('btnToggleVision'),
@@ -278,6 +279,34 @@ function setWatchdogTriggered(triggered) {
         }
     });
 });
+
+let camWatchdogTriggered = false;
+
+function setCamWatchdogTriggered(triggered) {
+    camWatchdogTriggered = !!triggered;
+    const title = camWatchdogTriggered
+        ? 'ALERTE Watchdog Caméra : aucune réponse depuis 10s (arrêt moteurs) ! (Cliquez pour acquitter)'
+        : 'Watchdog Caméra : fonctionnement normal';
+    const aria = camWatchdogTriggered
+        ? 'Statut Watchdog Caméra : perte de communication détectée'
+        : 'Statut Watchdog Caméra : normal';
+
+    if (!elements.camWdtIndicator) return;
+    elements.camWdtIndicator.classList.toggle('is-triggered', camWatchdogTriggered);
+    elements.camWdtIndicator.title = title;
+    elements.camWdtIndicator.setAttribute('aria-label', aria);
+}
+
+if (elements.camWdtIndicator) {
+    elements.camWdtIndicator.addEventListener('click', () => {
+        if (camWatchdogTriggered) {
+            setCamWatchdogTriggered(false);
+            logMessage('HAL-95', '📷 Témoin Watchdog Caméra acquitté.', 'system');
+        } else {
+            logMessage('HAL-95', '📷 Watchdog Caméra : fonctionnement normal.', 'system');
+        }
+    });
+}
 
 function parseBatteryAndStatusFrame(text) {
     if (!text) return;
@@ -690,6 +719,11 @@ function processIncomingSensorTelemetry(text) {
     if (text.includes('SYS,WDT_RESET')) {
         setWatchdogTriggered(true);
         logMessage('HAL-95', '🐕 [WATCHDOG IWDG] Le STM32 a redémarré automatiquement suite à un freeze !', 'error');
+    }
+
+    // 5. Détection Watchdog Caméra (Passerelle C3 : aucune trame caméra depuis 10s)
+    if (text.includes('CAM WATCHDOG')) {
+        setCamWatchdogTriggered(true);
     }
 }
 
